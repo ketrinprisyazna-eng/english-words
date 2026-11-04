@@ -580,6 +580,7 @@ function renderReviewHome() {
 
 /* ---------- дневник ---------- */
 function renderDiary() {
+  if (typeof renderPlanCalendar === "function") renderPlanCalendar();
   const el = document.getElementById("diary-list");
   if (!el) return;
   if (!DIARY.length) {
