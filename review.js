@@ -21,6 +21,7 @@ const MAX_GROUPS_PER_SESSION = 5;
 const MAX_WORDS_PER_SESSION = 45;
 const MAX_TRAINER_ITEMS = 8;
 const MAX_RULES_PER_SESSION = 3;
+const MAX_NOTE_ITEMS = 10; // шаг «Конспект»: примеры правил и фразы из конспектов этих дней
 
 const LS_REVIEW = "enapp_review_v1";
 const LS_DIARY = "enapp_diary_v1";
@@ -165,8 +166,22 @@ function planForGroups(groups) {
     }
     ruleItems.push(...tasks);
   }
+  // конспекты уроков этих дней: переведи пример правила или фразу урока → правильно и «почему так»
+  const dates = new Set(groups.filter((g) => g.kind === "study").map((g) => g.date));
+  const noteItems = [];
+  for (const n of (typeof allPuzzleNotes === "function" ? allPuzzleNotes() : [])) {
+    if (!dates.has(n.date) || n.by === "ты") continue;
+    const ok = (en, ru) => en && ru && /[a-z]/i.test(en) && /[а-яё]/i.test(ru);
+    for (const rl of n.rules || []) {
+      const e = (rl.ex || []).find((x) => ok(x[0], x[1]));
+      if (e) noteItems.push({ tr: { ru: e[1], en: e[0], why: `${rl.title}. ${rl.text}`, src: n.title } });
+    }
+    for (const p of shuffleArray((n.phrases || []).filter((x) => ok(x[0], x[1]))).slice(0, 3)) noteItems.push({ tr: { ru: p[1], en: p[0], why: `Готовая фраза из урока «${n.title}» — выучи её целиком.`, src: n.title } });
+    for (const l of shuffleArray(n.lines || []).slice(0, 3)) noteItems.push({ tr: { ...l, src: n.title } });
+  }
   return {
     words: words.map((w) => ({ word: w, dir: pickCardDirection() })),
+    notes: shuffleArray(noteItems).slice(0, MAX_NOTE_ITEMS),
     trainers: trainerItems,
     rules: ruleItems,
   };
@@ -188,19 +203,19 @@ function todaysSessionGroups() {
 }
 
 /* ---------- сессия ---------- */
-const REVIEW_STEP_TITLES = { words: "Слова", trainers: "Тренажёры", rules: "Правила" };
+const REVIEW_STEP_TITLES = { words: "Слова", notes: "Конспект", trainers: "Тренажёры", rules: "Правила" };
 function startReview() {
   ensureTodayBacklog();
   saveReviewData();
   let groups = todaysSessionGroups();
   if (!groups.length) { alert("На сегодня всё повторено!"); renderReviewHome(); return; }
   const plan = planForGroups(groups);
-  const steps = ["words", "trainers", "rules"].filter((k) => plan[k].length).map((k) => ({ key: k, items: plan[k] }));
+  const steps = ["words", "notes", "trainers", "rules"].filter((k) => plan[k].length).map((k) => ({ key: k, items: plan[k] }));
   if (!steps.length) { alert("В этих днях изучения нечего повторять."); return; }
   SESSION = {
     mode: "review", groups, steps, stepIdx: 0, queue: steps[0].items, idx: 0, correctCount: 0,
     revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
-    stats: { words: { c: 0, t: 0 }, trainers: { c: 0, t: 0 }, rules: { c: 0, t: 0 } }, seen: {},
+    stats: { words: { c: 0, t: 0 }, notes: { c: 0, t: 0 }, trainers: { c: 0, t: 0 }, rules: { c: 0, t: 0 } }, seen: {},
   };
   document.getElementById("session-overlay").style.display = "flex";
   renderCard();
@@ -249,7 +264,8 @@ function nextReviewStep() {
 function finishReview() {
   if (!SESSION.finished) {
     const s = SESSION.stats;
-    const c = s.words.c + s.trainers.c + s.rules.c, t = s.words.t + s.trainers.t + s.rules.t;
+    const keys = Object.keys(REVIEW_STEP_TITLES).filter((k) => s[k]);
+    const c = keys.reduce((a, k) => a + s[k].c, 0), t = keys.reduce((a, k) => a + s[k].t, 0);
     const pct = t ? Math.round((c / t) * 100) : 0;
     const grade = gradeFor(pct);
     const today = todayStr();
@@ -292,7 +308,7 @@ function finishReview() {
       <div class="grade-big g${f.grade}">${f.grade}</div>
       <h2>${gradeWord(f.grade)[0].toUpperCase() + gradeWord(f.grade).slice(1)}</h2>
       <p>${f.pct}% верных с первой попытки</p>
-      <div class="grade-rows">${line("words")}${line("trainers")}${line("rules")}</div>
+      <div class="grade-rows">${line("words")}${line("notes")}${line("trainers")}${line("rules")}</div>
       <p class="next-step">${f.grade >= 3
         ? `Следующий повтор этого материала: ${[...new Set(f.groupsInfo.map((g) => relDay(g.next)))].join(", ")}.`
         : "Материал вернётся завтра — повторим ещё раз."}</p>
@@ -544,6 +560,7 @@ function renderReviewHome() {
     const nWords = preview.words.length + (willAddBacklog && sessionGroups.length < MAX_GROUPS_PER_SESSION ? BACKLOG_PORTION : 0);
     const parts = [
       nWords ? `${nWords} ${plural(nWords, "слово", "слова", "слов")}` : "",
+      preview.notes.length ? `${preview.notes.length} из конспектов` : "",
       preview.trainers.length ? `${preview.trainers.length} в тренажёрах` : "",
       preview.rules.length ? `${new Set(preview.rules.map((r) => r.ruleTask.rule)).size} ${plural(new Set(preview.rules.map((r) => r.ruleTask.rule)).size, "правило", "правила", "правил")}` : "",
     ].filter(Boolean).join(" · ");
@@ -607,7 +624,7 @@ function renderDiary() {
         <div class="grade-chip big g${d.grade}">${d.grade}</div>
         <div class="diary-body">
           <div class="diary-groups">${(d.groups || []).map((g) => `${escapeHtml(g.label)} <span class="muted">(${g.rep ? g.rep + "-й повтор" : "знакомство"})</span>`).join("<br>")}</div>
-          <div class="diary-steps">${[part("words"), part("trainers"), part("rules")].filter(Boolean).join(" · ")} · ${d.pct}%</div>
+          <div class="diary-steps">${[part("words"), part("notes"), part("trainers"), part("rules")].filter(Boolean).join(" · ")} · ${d.pct}%</div>
         </div>
       </div>`;
     }

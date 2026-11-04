@@ -1358,6 +1358,7 @@ function renderTrCard() {
     <div class="flash-wrap">
       <div class="flashcard">
         <div class="dir-badge learn-badge">Переведи</div>
+        ${l.src ? `<div class="dlg-task-label">Из конспекта: ${escapeHtml(l.src)}</div>` : ""}
         <div class="ph-sentence">${escapeHtml(l.ru)}</div>
         ${feedback}
       </div>
@@ -1379,6 +1380,8 @@ function checkTr() {
   // перевод свободный: сверяем со всеми вариантами, мелкие слова (a, the, so…) не считаем ошибкой
   const ok = !!value && [l.en, ...(l.alt || [])].some((v) => kpCompare(value, v).ok);
   SESSION.typedValue = value; SESSION.typedChecked = true; SESSION.typedCorrect = ok; SESSION.revealed = true;
+  SESSION.trFirst = typeof reviewTrack === "function" && SESSION.mode === "review" && !SESSION.seen["n:" + l.en];
+  if (typeof reviewTrack === "function") reviewTrack("n:" + l.en, ok);
   if (ok) SESSION.correctCount++;
   else if (SESSION.queue.filter((x) => x === item).length < 2) SESSION.queue.splice(Math.min(SESSION.queue.length, SESSION.idx + 3), 0, item);
   renderCard();
@@ -1390,6 +1393,7 @@ function puzzleTrOwnOk() {
   const i = SESSION.queue.lastIndexOf(item);
   if (i > SESSION.idx) SESSION.queue.splice(i, 1);
   SESSION.typedCorrect = true; SESSION.trOwn = true; SESSION.correctCount++;
+  if (SESSION.trFirst) SESSION.stats[SESSION.steps[SESSION.stepIdx].key].c++;
   renderCard();
 }
 
@@ -1633,8 +1637,17 @@ function renderNotePage(id) {
       </section>`).join("")}
       ${(x.words || []).length ? "" : `<div class="settings-row"><button class="small-btn learn-btn" onclick="puzzleLearnNote('${id}')">${ico("book-2")} Изучить мои слова</button></div>`}` : ""}
     ${x.remember ? `<aside class="nb-remember"><b>Запомни</b>${escapeHtml(x.remember)}</aside>` : ""}
+    ${pzNoteReviewLine(x)}
     <footer class="nb-foot">${x.by === "ты" ? "Записи: ты" : "Конспект: " + escapeHtml(x.by || "Claude")}${(x.items || []).length ? " · " + x.items.map((p) => pzItem(p)).filter(Boolean).map((it) => `<a href="${pzHref(it.path)}" target="_blank" rel="noopener">${PZ_TYPE[it.type].label.toLowerCase()}</a>`).join(", ") : ""}</footer>
   </article>`;
+}
+// «Повторение по конспекту — завтра»: конспект входит в день изучения своей даты
+function pzNoteReviewLine(x) {
+  if (typeof studyGroups !== "function" || !x.date) return "";
+  const g = studyGroups().find((s) => s.id === "d:" + x.date);
+  if (!g) return "";
+  const st = groupState(g);
+  return `<p class="nb-review">${ico("refresh")} Повторение по конспекту — ${relDay(st.next < todayStr() ? todayStr() : st.next)}${st.step ? ` (уже повторяла ${st.step} ${plural(st.step, "раз", "раза", "раз")})` : ""}: слова, правила и фразы — в «Повторении».</p>`;
 }
 function renderPuzzle() {
   const el = document.getElementById("puzzle-body");
