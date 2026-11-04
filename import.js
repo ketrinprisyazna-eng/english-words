@@ -8,7 +8,7 @@
    Всё импортированное хранится в браузере и синхронизируется через Firebase. */
 
 const LS_IMPORTED = "enapp_imported_v1";
-const IMPORT_BASELINE_UNIT = 217; // разделы Duolingo до этого номера уже разобраны вручную
+const IMPORT_BASELINE_UNIT = 232; // разделы Duolingo до этого номера уже разобраны вручную
 let IMPORTED = (() => {
   try { return JSON.parse(localStorage.getItem(LS_IMPORTED)) || null; } catch (e) { return null; }
 })() || { words: [], mistakes: [], log: [], units: [], meta: {} };

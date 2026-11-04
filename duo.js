@@ -11,6 +11,112 @@
 // }
 const DUO_LOG = [
   {
+    id: "auto-duo-2026-11-04", date: "2026-11-04", source: "duo", units: [230],
+    lessons: [
+      { skill: "Подготовь вечеринку", lessonNum: "раздел пройден ✓" },
+      { skill: "Спланируйте вечеринку", lessonNum: "раздел пройден ✓" },
+      { skill: "Обсудим праздничное меню", lessonNum: "раздел пройден ✓" },
+    ],
+    newWords: ["too bad", "although", "chili", "plus", "whether", "shown", "pea", "cabbage", "roll", "in my opinion", "imagine", "response", "increase", "look like", "seem like", "shrimp"],
+    rules: [
+      {
+        title: "IT LOOKS LIKE / IT SEEMS LIKE + целое предложение",
+        explanation:
+          "It seems like they aren't coming to the party. — Кажется, они не придут.\n" +
+          "It looks like Lisa can't come. — Похоже, Лиза не сможет прийти.\n" +
+          "«Похоже, что…» — начинаем с IT. Lisa looks like… значит «Лиза похожа на…».",
+      },
+      {
+        title: "IMAGINE WHAT… WHEN THEY SEE — после when настоящее время",
+        explanation:
+          "Imagine what the kids will do when they see the pool. — Представь, что сделают дети, когда увидят бассейн.\n" +
+          "После WHEN / IF о будущем — Present Simple (see), не will see.",
+      },
+      {
+        title: "…, WHICH IS ON SALE — уточнение через запятую",
+        explanation:
+          "Let's get fresh shrimp, which is on sale. — Давай возьмём креветки, которые со скидкой.\n" +
+          "WHICH после запятой добавляет информацию о предмете (о людях — WHO).",
+      },
+    ],
+  },
+  {
+    id: "auto-pz-2026-11-03", date: "2026-11-03", source: "puzzle", units: [],
+    lessons: [
+      { skill: "Мой словарь Puzzle: «Волшебник из страны Оз» и уроки", lessonNum: "слова из словаря" },
+    ],
+    newWords: ["find someone guilty", "deceased", "seeing is believing", "idiot box", "resolve", "dash", "fright", "drag", "pressure", "cellar", "glance", "shed", "stock", "ripple", "whistling", "sharp", "dearly", "obesity", "frayed", "deprived", "deprivation", "do well", "for goodness' sake", "arrangement"],
+    rules: [
+    ],
+  },
+  {
+    id: "auto-duo-2026-11-02", date: "2026-11-02", source: "duo", units: [225],
+    lessons: [
+      { skill: "Поговори о свиданиях", lessonNum: "раздел пройден ✓" },
+      { skill: "Расскажи о личной жизни", lessonNum: "раздел пройден ✓" },
+      { skill: "Поговорим об отношениях", lessonNum: "раздел пройден ✓" },
+      { skill: "Опиши характер друга", lessonNum: "раздел пройден ✓" },
+      { skill: "Опиши его характер", lessonNum: "раздел пройден ✓" },
+    ],
+    newWords: ["careless", "nightlife", "clever", "nightclub", "social", "web", "accountant", "tax", "inch", "however", "know how to", "religion"],
+    rules: [
+      {
+        title: "BREAK UP WITH, BE IN LOVE WITH — предлог WITH",
+        explanation:
+          "Max broke up with his girlfriend yesterday. — Макс вчера расстался с девушкой.\n" +
+          "Emma is definitely in love with Maria. — Эмма определённо влюблена в Марию.\n" +
+          "Расстаться С, влюблён В — в обоих случаях WITH.",
+      },
+      {
+        title: "DO YOU KNOW WHERE SHE MET HIM? — внутри вопроса прямой порядок",
+        explanation:
+          "Where did she meet him? — Где она с ним познакомилась?\n" +
+          "Do you know where she met him? — Ты знаешь, где она с ним познакомилась?\n" +
+          "Вопрос внутри вопроса: без did, порядок как в утверждении — where she met, where you are going.",
+      },
+      {
+        title: "I'VE WORKED … SINCE 2010 — Present Perfect с since",
+        explanation:
+          "I've worked for six different airlines since 2010. — Я работаю (работал) в шести авиакомпаниях с 2010 года.\n" +
+          "SINCE — «с какого-то момента до сих пор», поэтому have + 3-я форма. Работать в компании — work FOR.",
+      },
+    ],
+  },
+  {
+    id: "auto-duo-2026-10-29", date: "2026-10-29", source: "duo", units: [220],
+    lessons: [
+      { skill: "Расскажи о детстве", lessonNum: "раздел пройден ✓" },
+      { skill: "Обсуди детский досуг", lessonNum: "раздел пройден ✓" },
+      { skill: "Вспомним старые привычки", lessonNum: "раздел пройден ✓" },
+      { skill: "Спроси о школе", lessonNum: "раздел пройден ✓" },
+      { skill: "Обсудить перемены в жизни", lessonNum: "раздел пройден ✓" },
+    ],
+    newWords: ["use to", "indoors", "didn't use to", "swept", "outdoors", "corn", "fewer", "sunrise", "stream"],
+    rules: [
+      {
+        title: "USED TO — «раньше…, а теперь нет»",
+        explanation:
+          "We used to wake up before sunrise. — Раньше мы просыпались до восхода.\n" +
+          "Grandma didn't use to have a washing machine. — У бабушки раньше не было стиральной машины.\n" +
+          "How did people use to chat before the internet? — Как люди общались до интернета?\n" +
+          "В вопросе и отрицании после DID — USE TO без d. С never — used to: We never used to have a TV.",
+      },
+      {
+        title: "LOVE / HATE + -ING",
+        explanation:
+          "We loved being outdoors. — Мы очень любили бывать на улице.\n" +
+          "I hated being indoors on sunny days. — Я ненавидела сидеть дома в солнечные дни.\n" +
+          "После love, hate, enjoy — глагол с -ing. «В солнечные дни» — ON sunny days.",
+      },
+      {
+        title: "FEWER или LESS",
+        explanation:
+          "FEWER — с тем, что можно посчитать: fewer cars, fewer people.\n" +
+          "LESS — с неисчисляемым: less time, less money.",
+      },
+    ],
+  },
+  {
     id: "auto-duo-2026-10-26", date: "2026-10-26", source: "duo", units: [215],
     lessons: [
       { skill: "Расскажи о диких животных", lessonNum: "раздел пройден ✓" },

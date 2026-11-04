@@ -80,7 +80,7 @@ function enappCollector(APP) {
             out.push([t(".puzzle-card__eng-word"), t(".puzzle-card__rus-word"), t(".puzzle-card__accents-text-transcription")]);
           }
         };
-        const page = async (n) => new DOMParser().parseFromString(await fetch("/dictionary?view=cards&item=word&page=" + n, { credentials: "include" }).then((r) => r.text()), "text/html");
+        const page = async (n) => new DOMParser().parseFromString(await fetch("/dictionary?view=cards&item=word&noredirect&page=" + n, { credentials: "include" }).then((r) => r.text()), "text/html");
         const first = await page(1);
         const pages = Math.max(1, ...[...first.querySelectorAll("a")].map((a) => { try { return +new URL(a.href).searchParams.get("page") || 0; } catch (e) { return 0; } }));
         parse(first);
