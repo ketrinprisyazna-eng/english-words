@@ -947,3 +947,13 @@ a.cta { text-decoration: none; box-sizing: border-box; }
 .tr-why { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
 .pz-tr-btn { align-self: center; white-space: nowrap; }
 .nb-page a.small-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+
+/* блок 0 урока Puzzle: повторение */
+.pz-review { margin: 8px 0 0; padding: 14px 16px; border-radius: var(--r-sm); background: var(--blue-tint); color: var(--ink); line-height: 1.45; font-size: 14.5px; }
+.pz-review p { margin: 0 0 10px; color: var(--ink-2); }
+.pz-review .cta { margin: 0; }
+.pz-review .settings-row { margin: 0; }
+.pz-review.done { background: var(--moss-tint); color: var(--moss); }
+.pz-review.done .ico { width: 16px; height: 16px; vertical-align: -3px; }
+.pz-review-first { margin: 6px 0 0; font-size: 13.5px; color: var(--blue); }
+.pz-review-first .ico { width: 14px; height: 14px; vertical-align: -2px; }

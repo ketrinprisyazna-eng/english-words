@@ -1220,35 +1220,64 @@ function pzFree(list) { return list.filter((x) => !pzIsDone(x.path) && !pzIsPlan
 function pzWordsOf(s) { return new Set(String(s).toLowerCase().match(/[a-z]{3,}/g) || []); }
 const PZ_BREAK_MIN = 5;
 const PZ_TARGET_MIN = 80;
+const PZ_REVIEW_MIN = 15; // блок 0: повторение пройденного по расписанию
 function puzzleBuildLesson() {
   const n = PUZZLE.lessons.length + 1;
   const used = new Set();
   const take = (list, pred) => { const x = pzFree(list).find((v) => !used.has(v.path) && (!pred || pred(v))); if (x) used.add(x.path); return x; };
   const tag = (it) => ({ ...it, path: it.path + "#" + n });
-  // блок 1: грамматика + видео по её теме
+  // блок 0 — повторение в приложении (15 минут), поэтому нового ≈65 минут
+  // блок 1: урок трека + урок из каталога (это видеоуроки)
   const catKind = n % 2 ? "grammar" : "words";
   const g1 = take(PZ_GRAMMAR) || take(PZ_CATALOG, (x) => x.kind === "grammar");
   const g2 = take(PZ_CATALOG, (x) => x.kind === catKind) || take(PZ_CATALOG);
-  const gw = new Set([...(g1 ? pzWordsOf(g1.title) : []), ...(g2 ? pzWordsOf(g2.title) : [])]);
-  const v1 = take(PZ_VIDEOS, (v) => [...pzWordsOf(v.title)].some((w) => gw.has(w))) || take(PZ_VIDEOS, (v) => v.level.startsWith("A2"));
-  // блок 2: слушаем и говорим
-  const d1 = take(PZ_DIALOGS), pod = take(PZ_PODCASTS);
+  // блок 2: через урок — диалог или аудиопазлы, и подкаст
+  const say = n % 2 ? take(PZ_DIALOGS) : tag(PZ_LISTEN_ITEM);
+  const pod = take(PZ_PODCASTS);
   // блок 3: переводим и читаем — сначала транслейты, которые Claude уже разобрал
   const tr = take(PZ_WRITINGS, (x) => puzzleNote(pzTrNoteId(x.path))) || take(PZ_WRITINGS);
   const blocks = [
-    { t: "Грамматика", items: [g1, g2, v1] },
-    { t: "Слушаем и говорим", items: [d1, tag(PZ_LISTEN_ITEM), pod] },
+    { t: "Грамматика", items: [g1, g2] },
+    { t: "Слушаем и говорим", items: [say, pod] },
     { t: "Переводим и читаем", items: [tr, tag(PZ_BOOK_ITEM)] },
   ].map((b) => ({ t: b.t, items: b.items.filter(Boolean).map((x) => x.path) })).filter((b) => b.items.length);
   // если чего-то не хватило (каталог кончился) — добираем грамматикой до ~80 минут
   const mins = () => blocks.reduce((s, b) => s + b.items.reduce((a, q) => a + pzItem(q).min, 0), 0) + PZ_BREAK_MIN * (blocks.length - 1);
-  while (mins() < PZ_TARGET_MIN - 8) { const g = take(PZ_CATALOG) || take(PZ_VIDEOS); if (!g) break; blocks[0].items.push(g.path); }
-  return { id: "pl-" + n, n, at: todayStr(), blocks, items: blocks.flatMap((b) => b.items), finished: null };
+  while (mins() < PZ_TARGET_MIN - PZ_REVIEW_MIN - 8) { const g = take(PZ_CATALOG) || take(PZ_VIDEOS); if (!g) break; blocks[0].items.push(g.path); }
+  return { id: "pl-" + n, n, at: todayStr(), review: true, blocks, items: blocks.flatMap((b) => b.items), finished: null };
 }
 function pzLessonBlocks(l) { return l.blocks || [{ t: "", items: l.items }]; }
 function pzLessonMinutes(l) {
   const b = pzLessonBlocks(l);
-  return b.reduce((s, x) => s + x.items.reduce((a, q) => a + ((pzItem(q) || {}).min || 0), 0), 0) + PZ_BREAK_MIN * (b.length - 1);
+  return b.reduce((s, x) => s + x.items.reduce((a, q) => a + ((pzItem(q) || {}).min || 0), 0), 0) + PZ_BREAK_MIN * (b.length - 1) + PZ_REVIEW_MIN;
+}
+// блок 0: сегодняшнее повторение из «Повторения» — до нового материала
+function pzReviewToday() {
+  const today = todayStr();
+  const done = DIARY.filter((d) => d.date === today);
+  const due = todaysSessionGroups().length > 0 || (!hasTodayBacklog() && nextBacklogWords().length > 0);
+  return { done: done.length ? done[done.length - 1] : null, due };
+}
+function pzBlock0Html() {
+  const r = pzReviewToday();
+  const head = `<div class="pz-block-head"><span>Блок 0. Повторение</span><small>${r.done ? "сделано" : `≈${PZ_REVIEW_MIN} мин`}</small></div>`;
+  if (r.done) return `${head}<div class="pz-review done">${ico("check")} Повторение на сегодня сделано — оценка <b>${r.done.grade}</b>.${r.done.grade <= 2 ? " Этот материал вернётся завтра." : ""} Можно переходить к новому.</div>`;
+  if (r.due) {
+    const plan = planForGroups(todaysSessionGroups());
+    const nW = plan.words.length, nR = new Set(plan.rules.map((x) => x.ruleTask.rule)).size;
+    return `${head}<div class="pz-review">
+      <p>Сначала закрепи то, что прошла раньше: приложение само подставит уроки, которым сегодня пора на повтор.</p>
+      <button class="cta review-cta" onclick="startReview()"><span>Начать повторение<small>${[nW ? `${nW} ${plural(nW, "слово", "слова", "слов")}` : "", nR ? `${nR} ${plural(nR, "правило", "правила", "правил")}` : ""].filter(Boolean).join(" · ") || "слова, тренажёры и правила"}</small></span>${ico("arrow-right")}</button>
+    </div>`;
+  }
+  return `${head}<div class="pz-review">
+    <p>По расписанию на сегодня всё повторено. Потренируй отдельно — 10–15 минут:</p>
+    <div class="settings-row">
+      <button class="small-btn learn-btn" onclick="startPractice('words')">${ico("language")} Слова</button>
+      <button class="small-btn" onclick="startPractice('rules')">${ico("ruler-2")} Правила</button>
+      <button class="small-btn" onclick="startPractice('fill')">${ico("pencil")} Вставь слово</button>
+    </div>
+  </div>`;
 }
 function puzzleCreateLesson() {
   if (pzCurrentLesson()) return;
@@ -1505,11 +1534,13 @@ function renderPuzzleLessons() {
     html += `<div class="card pz-current">
       <div class="pz-kicker">Урок ${cur.n} · ≈${total} мин</div>
       <h2 class="pz-h">${escapeHtml(pzLessonTitle(cur).replace(/^Урок \d+ · /, ""))}</h2>
+      ${pzBlock0Html()}
       ${blocks.map((b, i) => {
         const bm = b.items.reduce((a, q) => a + ((pzItem(q) || {}).min || 0), 0);
         const bd = b.items.filter(pzIsDone).length;
         return `${i ? `<div class="pz-break">${ico("bolt")} Перерыв ${PZ_BREAK_MIN} минут: встань, выпей воды, не листай ленту</div>` : ""}
         ${b.t ? `<div class="pz-block-head"><span>Блок ${i + 1}. ${b.t}</span><small>${bd}/${b.items.length} · ≈${bm} мин</small></div>` : ""}
+        ${!i && !pzReviewToday().done && pzReviewToday().due ? `<p class="pz-review-first">${ico("refresh")} Сначала блок 0 — повторение, потом новое.</p>` : ""}
         <div class="pz-items">${b.items.map((p) => pzItemRow(p, cur)).join("")}</div>
         ${pzBlockNotesHtml(cur, i)}`;
       }).join("")}
@@ -1521,7 +1552,8 @@ function renderPuzzleLessons() {
     const total = pzLessonMinutes(preview);
     html += `<div class="card pz-current pz-empty">
       <div class="pz-kicker">Следующий · урок ${preview.n}</div>
-      <p class="pz-topic">≈${total} мин: ${pzLessonBlocks(preview).map((b) => b.t.toLowerCase()).join(" → ")}, между блоками перерывы по ${PZ_BREAK_MIN} минут</p>
+      <p class="pz-topic">≈${total} мин: повторение → ${pzLessonBlocks(preview).map((b) => b.t.toLowerCase()).join(" → ")}, между блоками перерывы по ${PZ_BREAK_MIN} минут</p>
+      ${pzReviewToday().due && !pzReviewToday().done ? `<p class="pz-review-first">${ico("refresh")} Повторение на сегодня ещё не сделано — урок начнётся с него.</p>` : ""}
       <button class="cta" onclick="puzzleCreateLesson()">Создай урок ${ico("sparkles")}</button>
     </div>`;
   }
