@@ -1012,3 +1012,5 @@ a.cta { text-decoration: none; box-sizing: border-box; }
 .plan-today a { color: var(--blue); }
 .plan-switch .filter-chip { font: inherit; font-size: 13.5px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink-2); cursor: pointer; }
 .plan-switch .filter-chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
+
+.typed-feedback .why-line { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; opacity: 0.85; }

@@ -232,6 +232,52 @@ function matchAnswer(userInput, field, isEnglish) {
   });
 }
 
+/* ============ Ответ по-русски: засчитываем тот же смысл ============
+   1) без интернета: другая форма слова (собака / собаки, доверять / доверие), опечатка в одну букву,
+      другой порядок слов, любой вариант перевода из словаря;
+   2) не совпало, но есть связь и ключ Gemini — спрашиваем, тот же ли это смысл (синоним);
+   3) кнопка «Мой ответ тоже верный» — для метро без связи. Принятые ответы запоминаем. */
+const LS_SAME = "enapp_same_v1";
+let SAME_MEANING = loadJSON(LS_SAME, {}); // { "en|ответ": { ok, why } }
+const RU_STOP = new Set("и или а но в во на к ко с со о об от до по за из у для что как это быть был была были не ни же ли бы то себя кто-то что-то".split(" "));
+function ruNorm(s) { return String(s).toLowerCase().replace(/ё/g, "е").replace(/\([^)]*\)/g, " ").replace(/[^a-zа-я0-9\s-]/g, " ").replace(/\s+/g, " ").trim(); }
+function ruTokens(s) { return ruNorm(s).split(/[\s-]+/).filter((t) => t && !RU_STOP.has(t)); }
+function editDistance1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diff > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1;
+}
+// одно слово: та же основа (общее начало почти всего слова) или опечатка в одну букву
+function ruWordMatch(a, b) {
+  if (a === b) return true;
+  const min = Math.min(a.length, b.length);
+  if (min >= 4) {
+    let k = 0;
+    while (k < min && a[k] === b[k]) k++;
+    if (k >= 4 && k >= min - 2) return true;
+    if (k >= 3 && k >= min - 1) return true; // короткие: имею / иметь
+  }
+  return min >= 5 && editDistance1(a, b);
+}
+function ruMeaningMatch(user, field) {
+  const u = ruTokens(user);
+  if (!u.length) return false;
+  const variants = String(field).split(/[,;\/]/).map(ruTokens).filter((v) => v.length);
+  return variants.some((v) => v.every((x) => u.some((y) => ruWordMatch(x, y))) && u.every((y) => v.some((x) => ruWordMatch(x, y))));
+}
+async function aiSameMeaning(en, ru, answer) {
+  const prompt = `Английское слово или выражение: «${en}». Перевод в словаре: «${ru}». Ученица перевела на русский: «${answer}».
+Это тот же смысл — синоним, другая форма или верный перевод в одном из значений слова? Мелкие неточности формы не важны, важен смысл.
+Ответь СТРОГО JSON без markdown: {"ok": true или false, "why": "одна короткая фраза по-русски: почему да или чем отличается"}`;
+  const r = parseJsonLoose(await Promise.race([callGeminiRaw(prompt, true), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))]));
+  return { ok: r.ok === true || r.ok === "true", why: String(r.why || "") };
+}
+
 /* ============ Направление перевода ============ */
 const LS_DIRECTION = "enapp_direction_v1";
 let DIRECTION = loadJSON(LS_DIRECTION, "en-ru"); // "en-ru" | "ru-en" | "mixed"
@@ -433,10 +479,11 @@ function renderCard() {
 
   let feedbackHtml = "";
   if (revealed && SESSION.typedChecked) {
+    const howText = { form: "Засчитано: та же основа слова", ai: "Засчитано по смыслу", own: "Засчитано: твой вариант" }[SESSION.answerHow];
     feedbackHtml = SESSION.typedCorrect
-      ? `<div class="typed-feedback good">${ico("check")} Верно. Ты написал(а): «${escapeHtml(SESSION.typedValue)}»</div>`
+      ? `<div class="typed-feedback good">${ico("check")} ${howText || "Верно"}. Ты написал(а): «${escapeHtml(SESSION.typedValue)}»${SESSION.answerWhy && SESSION.answerHow === "ai" ? `<small class="why-line">${escapeHtml(SESSION.answerWhy)}</small>` : ""}</div>`
       : SESSION.typedValue
-        ? `<div class="typed-feedback bad">${ico("x")} Ты написал(а): «${escapeHtml(SESSION.typedValue)}»</div>`
+        ? `<div class="typed-feedback bad">${ico("x")} Ты написал(а): «${escapeHtml(SESSION.typedValue)}»${SESSION.answerWhy ? `<small class="why-line">${escapeHtml(SESSION.answerWhy)}</small>` : ""}</div>`
         : `<div class="typed-feedback bad">${ico("x")} Пропущено</div>`;
   }
 
@@ -464,6 +511,7 @@ function renderCard() {
         </div>
         <button class="think-btn" onclick="toggleAssocInSession()">${ico("bulb")} Не могу запомнить — показать ассоциацию</button>
       ` : `
+        ${!SESSION.typedCorrect && SESSION.typedValue && !isRuToEn ? `<button class="think-btn" onclick="wordOwnOk()">${ico("check")} Мой ответ тоже верный — смысл тот же</button>` : ""}
         <button class="reveal-btn" onclick="nextCard()">Далее</button>
         <button class="think-btn" onclick="toggleAssocInSession()">${ico("bulb")} ${SESSION.showAssoc ? "Скрыть" : "Показать"} ассоциацию</button>
       `}
@@ -481,18 +529,45 @@ function checkTyped() {
   if (curItem && curItem.ruleTask) { checkRuleTask(); return; }
   if (curItem && curItem.fill) { checkFill(); return; }
   if (curItem && curItem.tr) { checkTr(); return; }
+  if (SESSION.checking) return;
   const input = document.getElementById("type-answer-input");
   const value = input ? input.value.trim() : "";
   const item = currentItem();
   const w = item.word;
   const isRuToEn = item.dir === "ru-en";
   const targetText = isRuToEn ? w.en : w.ru;
-  const correct = matchAnswer(value, targetText, isRuToEn);
-
+  let correct = matchAnswer(value, targetText, isRuToEn);
+  let how = "", why = "";
+  if (!correct && !isRuToEn && value) {
+    const known = SAME_MEANING[w.en + "|" + ruNorm(value)];
+    if (ruMeaningMatch(value, w.ru)) { correct = true; how = "form"; }
+    else if (known) { correct = known.ok; how = known.ok ? "ai" : ""; why = known.why; }
+    else if (loadAiKey() && navigator.onLine !== false) {
+      // не совпало — спрашиваем Gemini, тот же ли это смысл; пока ждём, кнопка показывает «Проверяю смысл…»
+      SESSION.checking = true;
+      const btn = document.querySelector(".check-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Проверяю смысл…"; }
+      aiSameMeaning(w.en, w.ru, value)
+        .then((r) => { SAME_MEANING[w.en + "|" + ruNorm(value)] = r; saveJSON(LS_SAME, SAME_MEANING); return r; })
+        .catch(() => ({ ok: false, why: "" }))
+        .then((r) => { if (!SESSION || currentItem() !== item) return; SESSION.checking = false; finishWordCheck(item, value, r.ok, r.ok ? "ai" : "", r.why); });
+      return;
+    }
+  }
+  finishWordCheck(item, value, correct, how, why);
+}
+function finishWordCheck(item, value, correct, how, why) {
+  const w = item.word;
+  const isRuToEn = item.dir === "ru-en";
   SESSION.typedChecked = true;
   SESSION.typedValue = value;
   SESSION.typedCorrect = correct;
+  SESSION.answerHow = how;
+  SESSION.answerWhy = why || "";
   SESSION.revealed = true;
+  // снимок до ответа — если нажмёшь «Мой ответ тоже верный», ответ пересчитаем как верный
+  SESSION.undo = { en: w.en, progress: { ...getProgress(w.en) }, day: { ...(HISTORY[todayStr()] || { reviewed: 0, correct: 0 }) },
+    first: !(SESSION.seen && SESSION.seen["w:" + w.en]), exam: !!(SESSION.ruleExam && !(SESSION.examSeen || {})[w.en]) };
 
   registerReview(w.en, correct);
   if (typeof reviewTrack === "function") reviewTrack("w:" + w.en, correct);
@@ -512,6 +587,25 @@ function checkTyped() {
   renderCard();
   if (isRuToEn) speakEn(w.en);
 }
+// «Мой ответ тоже верный»: пересчитать как верный и запомнить этот перевод
+function wordOwnOk() {
+  const item = currentItem();
+  const u = SESSION.undo;
+  if (!item || !u || SESSION.typedCorrect) return;
+  Object.assign(getProgress(u.en), u.progress);
+  HISTORY[todayStr()] = u.day;
+  registerReview(u.en, true);
+  if (SESSION.mode === "review" && u.first && SESSION.stats) SESSION.stats[SESSION.steps[SESSION.stepIdx].key].c++;
+  if (u.exam) SESSION.examFirstCorrect = (SESSION.examFirstCorrect || 0) + 1;
+  const i = SESSION.queue.lastIndexOf(item);
+  if (i > SESSION.idx) SESSION.queue.splice(i, 1);
+  SAME_MEANING[u.en + "|" + ruNorm(SESSION.typedValue)] = { ok: true, why: "ты отметила этот перевод как верный" };
+  saveJSON(LS_SAME, SAME_MEANING);
+  SESSION.correctCount++;
+  SESSION.typedCorrect = true;
+  SESSION.answerHow = "own";
+  renderCard();
+}
 function nextCard() {
   const overlay = document.getElementById("session-overlay");
   if (overlay) overlay.scrollTop = 0;
@@ -521,6 +615,10 @@ function nextCard() {
   SESSION.typedChecked = false;
   SESSION.typedValue = "";
   SESSION.typedCorrect = null;
+  SESSION.answerHow = "";
+  SESSION.answerWhy = "";
+  SESSION.undo = null;
+  SESSION.checking = false;
   SESSION.chosen = null;
   SESSION.options = null;
   renderCard();
