@@ -90,7 +90,7 @@ function studyGroups() {
     const g = get(m.date);
     g.mistakes.push(m);
     for (const s of m.words || []) { const w = findWordAny(s); if (w) g.words.set(w.en, w); }
-    const t = m.type === "dialog" ? "Ошибки из диалога" : "Ошибки из Duolingo";
+    const t = m.type === "dialog" ? "Ошибки из диалога" : "Ошибки из уроков";
     if (!g.titles.includes(t) && !g.titles.some((x) => !x.startsWith("Ошибки"))) g.titles.push(t);
   }
   const groups = [...byDate.values()].map((g) => ({
@@ -338,8 +338,8 @@ function renderRuleTaskCard() {
   let task = "", answer = "";
   if (t.kind === "mistake") {
     const m = t.m;
-    if (m.type === "to-en" || m.type === "dialog") { task = `<div class="dlg-task-label">Твоя ошибка из ${m.type === "dialog" ? "диалога" : "Duolingo"}. Напиши по-английски:</div><div class="ph-sentence">${escapeHtml(m.prompt)}</div>`; }
-    else { task = `<div class="dlg-task-label">Твоя ошибка из Duolingo. Напиши фразу правильно целиком:</div><div class="ph-sentence">${escapeHtml(m.prompt)}</div>`; }
+    if (m.type === "to-en" || m.type === "dialog") { task = `<div class="dlg-task-label">Твоя ошибка из ${m.type === "dialog" ? "диалога" : "урока"}. Напиши по-английски:</div><div class="ph-sentence">${escapeHtml(m.prompt)}</div>`; }
+    else { task = `<div class="dlg-task-label">Твоя ошибка из урока. Напиши фразу правильно целиком:</div><div class="ph-sentence">${escapeHtml(m.prompt)}</div>`; }
     answer = m.correct;
   } else {
     task = `<div class="dlg-task-label">Переведи на английский:</div><div class="ph-sentence">${escapeHtml(t.word.ru)}</div>`;
@@ -663,8 +663,6 @@ function renderArchive() {
   const learned = visibleRules.filter((r) => ruleLearnedInfo(r.id)).length;
   setText("arc-rules", `${RULES.length}${learned ? ` · выучено ${learned}` : ""}`);
   setText("arc-mistakes", `${allMistakes().length}`);
-  setText("arc-lessons", `${(typeof DUO_LOG !== "undefined" ? DUO_LOG : []).length}`);
-  setText("arc-phrases", `${typeof KEY_PHRASES !== "undefined" ? KEY_PHRASES.length : 0} разделов`);
   setText("arc-phrasal", `${typeof PHRASALS !== "undefined" ? PHRASALS.length : 0}`);
   setText("arc-assoc", `${Object.keys(ASSOC_OVERRIDES).length}`);
   if (typeof renderImportBox === "function") renderImportBox();

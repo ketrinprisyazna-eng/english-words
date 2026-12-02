@@ -1276,6 +1276,7 @@ function allMistakes() {
 let duoTab = "lessons";
 let openMistakeId = null;
 function setDuoTab(tab) {
+  tab = "mistakes"; // Duolingo больше не используется: от раздела остались только ошибки
   duoTab = tab;
   document.querySelectorAll("#duo-tabs .filter-chip").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
   document.getElementById("duo-tab-lessons").style.display = tab === "lessons" ? "" : "none";

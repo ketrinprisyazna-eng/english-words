@@ -261,19 +261,18 @@ function renderImportBox() {
   if (!el) return;
   const fmt = (ts) => ts ? new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "ещё не было";
   el.innerHTML = `
-    <p class="block-note" style="margin-top:0;">Закладка сама заберёт новые слова, ошибки и ключевые фразы и добавит их сюда — без Claude. Нажимай её на duolingo.com или puzzle-english.com, когда пройдёшь новые уроки.</p>
+    <p class="block-note" style="margin-top:0;">Закладка сама заберёт слова из «Моего словаря», отметит пройденное и соберёт материалы для конспекта. Нажимай её на puzzle-english.com, когда пройдёшь урок.</p>
     <div class="settings-row" style="margin-top:0;">
-      <a class="bookmarklet" href="${bookmarkletHref().replace(/"/g, "&quot;")}" onclick="alert('Это закладка: перетащи кнопку на панель закладок браузера (или скопируй код — инструкция ниже). Нажимать её нужно на сайте Duolingo или Puzzle English.'); return false;">${ico("bookmark")} Мой английский</a>
+      <a class="bookmarklet" href="${bookmarkletHref().replace(/"/g, "&quot;")}" onclick="alert('Это закладка: перетащи кнопку на панель закладок браузера (или скопируй код — инструкция ниже). Нажимать её нужно на сайте Puzzle English.'); return false;">${ico("bookmark")} Мой английский</a>
       <button class="small-btn" onclick="copyBookmarklet(this)">${ico("copy")} Скопировать код закладки</button>
     </div>
     <details class="import-help">
       <summary>Как поставить закладку</summary>
       <p><b>На компьютере:</b> перетащи кнопку «Мой английский» на панель закладок Chrome (Ctrl+Shift+B — показать панель).</p>
       <p><b>На телефоне (Chrome):</b> 1) нажми «Скопировать код закладки»; 2) открой любую страницу, нажми ⋮ → ☆ (добавить в закладки), затем «Изменить»; 3) название — «Мой английский», в поле адреса удали всё и вставь скопированный код, сохрани.</p>
-      <p><b>Как пользоваться:</b> открой duolingo.com (или puzzle-english.com), где ты вошла в аккаунт. На компьютере — нажми закладку; на телефоне — в адресной строке набери «Мой английский» и выбери закладку из подсказок. Через несколько секунд откроется приложение с новым материалом.</p>
+      <p><b>Как пользоваться:</b> открой puzzle-english.com, где ты вошла в аккаунт. На компьютере — нажми закладку; на телефоне — в адресной строке набери «Мой английский» и выбери закладку из подсказок. Через несколько секунд откроется приложение с новым материалом.</p>
     </details>
     <div class="sched" style="margin-top:12px;">
-      <div class="sched-row"><span class="sched-label">Duolingo</span><span class="sched-next">${fmt(IMPORTED.meta.lastDuo)}</span></div>
       <div class="sched-row"><span class="sched-label">Puzzle English</span><span class="sched-next">${fmt(IMPORTED.meta.lastPuzzle)}</span></div>
       <div class="sched-row"><span class="sched-label">Добавлено закладкой</span><span class="sched-next">${IMPORTED.words.length} ${plural(IMPORTED.words.length, "слово", "слова", "слов")} · ${IMPORTED.mistakes.length} ${plural(IMPORTED.mistakes.length, "ошибка", "ошибки", "ошибок")}</span></div>
     </div>`;

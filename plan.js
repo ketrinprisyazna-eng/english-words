@@ -4,10 +4,10 @@
 
    Рабочий день — две поездки по ~20 минут:
      утро — «В дорогу» (короткое повторение по расписанию),
-     вечер — новый раздел Duolingo, остаток — тренировка или второй заход «В дорогу».
-   Выходной — большая лекция: блок 0 (повторение) + урок Puzzle (~65 мин) + Duolingo;
-   если разбора недели не было 7 дней — ещё «Разбор недели» (конспекты, ошибки Duolingo,
-   обновить данные), а раз в месяц — «Проверка месяца».
+     вечер — короткое задание из урока Puzzle (диалог, подкаст, видео) или тренировка.
+   Выходной — большая лекция: блок 0 (повторение) + урок Puzzle (~65 мин);
+   если разбора недели не было 7 дней — ещё «Разбор недели» (конспекты, ошибки, обновить
+   данные), а раз в месяц — «Проверка месяца». Duolingo больше не используется.
 
    Месяц сеткой: синяя точка — повторение по расписанию, кружок — оценка, зелёная точка —
    новый материал, бежевая клетка — выходной. Нажала на день — под календарём план на него.
@@ -67,7 +67,7 @@ function planTodayLine() {
   const off = planIsOff(today);
   return `<p class="plan-today">${ico("target")} ${off
     ? "Сегодня выходной: большая лекция — блок 0 и урок Puzzle."
-    : "Сегодня рабочий день: утром «В дорогу», вечером — новый раздел Duolingo."} <a href="#" onclick="planDay = todayStr(); showView('diary'); return false;">план</a></p>`;
+    : "Сегодня рабочий день: утром «В дорогу», вечером — короткое задание Puzzle или тренировка."} <a href="#" onclick="planDay = todayStr(); showView('diary'); return false;">план</a></p>`;
 }
 
 // что известно о днях: повторения по расписанию, оценки, уроки Puzzle, новый материал
@@ -161,9 +161,10 @@ function renderPlanDay(date, f) {
   const list = (arr, n = 3) => arr.slice(0, n).map(escapeHtml).join(" · ") + (arr.length > n ? ` · ещё ${arr.length - n}` : "");
   const dueText = reviews.length && !past ? `По расписанию: ${list(reviews.map((g) => (g.kind === "backlog" ? g.label : `${fmtDay(g.date)} · ${g.label}`)))}` : "";
   const gradeText = (gs) => `Сделано: оценка ${gs.map((g) => `<span class="grade-chip g${g.grade}">${g.grade}</span>`).join(" ")}`;
-  const duoNew = studied.filter(() => (DUO_LOG || []).some((e) => e.date === date && e.source === "duo"));
-  const duoBtn = `<a class="small-btn" href="https://www.duolingo.com/learn" target="_blank" rel="noopener">${ico("language")} Открыть Duolingo</a>`;
   const cur = typeof pzCurrentLesson === "function" ? pzCurrentLesson() : null;
+  // вечером в дороге — короткое (до 10 минут) задание текущего урока Puzzle: диалог, подкаст, видео
+  const short = cur ? cur.items.map((q) => ({ q, it: pzItem(q) })).find((x) => x.it && !pzIsDone(x.q) && x.it.min <= 10 && ["dialog", "podcast", "video", "lesson"].includes(x.it.type)) : null;
+  const shortBtn = short ? `<a class="small-btn learn-btn" href="${pzHref(short.q)}" target="_blank" rel="noopener">${ico("puzzle")} ${escapeHtml(PZ_TYPE[short.it.type].label)}</a>` : "";
   let html = "";
 
   if (!off) {
@@ -172,8 +173,8 @@ function renderPlanDay(date, f) {
       grades.length ? gradeText(grades.slice(0, 1)) : dueText || (past ? "Повторения в этот день не было." : "По расписанию пусто — тренировка слов, в которых ошибалась."),
       isToday ? `<button class="small-btn learn-btn" onclick="startReview(true)">${ico("arrow-right")} В дорогу</button>` : "");
     html += task("pm", grades.length > 1, "Вечер · дорога домой", "20 мин",
-      grades.length > 1 ? gradeText(grades.slice(1)) : past && duoNew.length ? `Duolingo: ${escapeHtml(duoNew[0].label)}` : "Новый раздел Duolingo (10–15 мин). Осталось время — «Вставь слово» или второй заход «В дорогу».",
-      isToday ? `${duoBtn} <button class="small-btn" onclick="startPractice('fill')">${ico("pencil")} Вставь слово</button> <button class="small-btn" onclick="startReview(true)">${ico("arrow-right")} В дорогу</button>` : duoBtn);
+      grades.length > 1 ? gradeText(grades.slice(1)) : short ? `Короткое задание из урока Puzzle (в наушниках): ${escapeHtml(short.it.title)} — ${short.it.min} мин. Осталось время — «Вставь слово».` : "«Вставь слово» или второй заход «В дорогу». Устала — просто «Повторить слова».",
+      isToday ? `${shortBtn} <button class="small-btn" onclick="startPractice('fill')">${ico("pencil")} Вставь слово</button> <button class="small-btn" onclick="startReview(true)">${ico("arrow-right")} В дорогу</button>` : "");
     if (lessons.length) html += task("puzzle", true, "Лекция Puzzle", "", `Закончен: ${lessons.map((l) => escapeHtml(pzLessonTitle(l))).join(", ")}`, "");
   } else {
     // выходной: большая лекция
@@ -185,14 +186,13 @@ function renderPlanDay(date, f) {
         : pzDone.length ? `Пройдено заданий: ${pzDone.length}`
         : cur ? `${escapeHtml(pzLessonTitle(cur))} — осталось ${left} из ${cur.items.length}. После — напиши Claude «прошла урок», будет конспект для повторения в дороге.` : "Урока нет — создай его в разделе Puzzle English.",
       `<button class="small-btn learn-btn" onclick="showView('puzzle')">${ico("puzzle")} ${cur ? "Открыть урок" : "Создать урок"}</button>`);
-    html += task("duo", past && duoNew.length > 0, "Duolingo — новый раздел", "15 мин", past && duoNew.length ? `Пройдено: ${escapeHtml(duoNew[0].label)}` : "", duoBtn);
     // разбор недели — если его не было 7 дней
     const lastWeek = planLastChecked("weekly", addDays(date, -1));
     if (!lastWeek || lastWeek <= addDays(date, -7) || planChecked(date, "weekly")) {
       const notes = allPuzzleNotes().filter((n) => n.date > addDays(date, -7) && n.date <= date);
       html += task("weekly", false, "Разбор недели", "20 мин",
-        `Перечитай конспекты недели${notes.length ? ": " + notes.map((n) => `<button class="link-btn" onclick="openPuzzleNote('${n.id}')">${escapeHtml(n.title)}</button>`).join(" · ") : " в Нотатнике"}. Ошибки Duolingo — «Тренировка» → «Ошибки». Обнови приложение: закладка «Мой английский» на duolingo.com и puzzle-english.com или скажи Claude «обнови все».`,
-        `<a class="small-btn" href="https://www.duolingo.com/practice-hub" target="_blank" rel="noopener">${ico("language")} Ошибки Duolingo</a>`);
+        `Перечитай конспекты недели${notes.length ? ": " + notes.map((n) => `<button class="link-btn" onclick="openPuzzleNote('${n.id}')">${escapeHtml(n.title)}</button>`).join(" · ") : " в Нотатнике"}. Пройди «Повторить правила» — там правила из твоих ошибок. Обнови приложение: закладка «Мой английский» на puzzle-english.com или скажи Claude «обнови пазл».`,
+        `<button class="small-btn" onclick="startPractice('rules')">${ico("ruler-2")} Повторить правила</button>`);
       const lastMonth = planLastChecked("monthcheck", addDays(date, -1));
       if (!lastMonth || lastMonth <= addDays(date, -28) || planChecked(date, "monthcheck")) {
         const from = addDays(date, -40), to = addDays(date, -25);

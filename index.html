@@ -78,13 +78,11 @@
   <!-- ===================== АРХИВ ===================== -->
   <div class="view" id="view-archive">
     <h1 class="view-title">Архив</h1>
-    <p class="view-lead">Всё, что пришло из Duolingo и Puzzle English. Повторение само берёт отсюда материал по расписанию — сюда заходи, только если хочешь что-то найти.</p>
+    <p class="view-lead">Всё, что ты изучила. Повторение само берёт отсюда материал по расписанию — сюда заходи, только если хочешь что-то найти.</p>
     <div class="toc">
       <button class="toc-item" onclick="showView('words')"><svg class="ico" aria-hidden="true"><use href="#i-books"></use></svg><span class="toc-line"><span class="toc-text">Слова</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-words"></small></span></button>
       <button class="toc-item" onclick="showView('rules')"><svg class="ico" aria-hidden="true"><use href="#i-ruler-2"></use></svg><span class="toc-line"><span class="toc-text">Правила</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-rules"></small></span></button>
       <button class="toc-item" onclick="showView('duo'); setDuoTab('mistakes')"><svg class="ico" aria-hidden="true"><use href="#i-circle-x"></use></svg><span class="toc-line"><span class="toc-text">Ошибки</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-mistakes"></small></span></button>
-      <button class="toc-item" onclick="showView('duo'); setDuoTab('lessons')"><svg class="ico" aria-hidden="true"><use href="#i-school"></use></svg><span class="toc-line"><span class="toc-text">Конспекты уроков</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-lessons"></small></span></button>
-      <button class="toc-item" onclick="showView('duo'); setDuoTab('phrases')"><svg class="ico" aria-hidden="true"><use href="#i-list"></use></svg><span class="toc-line"><span class="toc-text">Ключевые фразы</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-phrases"></small></span></button>
       <button class="toc-item" onclick="showView('phrasal')"><svg class="ico" aria-hidden="true"><use href="#i-puzzle"></use></svg><span class="toc-line"><span class="toc-text">Фразовые глаголы</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-phrasal"></small></span></button>
       <button class="toc-item" onclick="showView('assoc')"><svg class="ico" aria-hidden="true"><use href="#i-bulb"></use></svg><span class="toc-line"><span class="toc-text">Ассоциации</span><span class="toc-leader" aria-hidden="true"></span><small id="arc-assoc"></small></span></button>
     </div>
@@ -92,7 +90,7 @@
     <h2 class="section-title">Расписание повторов</h2>
     <div class="sched" id="arc-schedule"></div>
 
-    <h2 class="section-title">Обновление из Duolingo и Puzzle English</h2>
+    <h2 class="section-title">Обновление из Puzzle English</h2>
     <div class="card" id="import-box"></div>
 
     <h2 class="section-title">Свободная тренировка слов</h2>
@@ -141,7 +139,6 @@
     </div>
     <div class="filter-row" id="words-src-filters">
       <button type="button" class="filter-chip active" data-src="all">Все источники</button>
-      <button type="button" class="filter-chip" data-src="duo">Duolingo</button>
       <button type="button" class="filter-chip" data-src="puzzle">Puzzle English</button>
     </div>
     <div class="list-count" id="words-count"></div>
@@ -184,7 +181,7 @@
     <div id="dialog-setup">
       <div class="card">
         <h2 class="block-title">О чём поговорим?</h2>
-        <p class="block-note">Темы — из последних пройденных разделов Duolingo. В диалоге 8 твоих ответов.</p>
+        <p class="block-note">Темы — из того, что ты уже прошла. В диалоге 8 твоих ответов.</p>
         <div class="dlg-topics" id="dialog-topics"></div>
         <button class="reveal-btn" style="margin-top:14px;" onclick="startDialog()" id="dialog-start-btn"></button>
       </div>
@@ -196,13 +193,8 @@
   <!-- ===================== УРОКИ: DUOLINGO + PUZZLE ENGLISH ===================== -->
   <div class="view" id="view-duo">
     <button class="archive-back" onclick="showView('archive')"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"></use></svg> Архив</button>
-    <h1 class="view-title">Уроки</h1>
-    <div class="seg wide" id="duo-tabs">
-      <button type="button" class="filter-chip active" data-tab="lessons">Уроки и слова</button>
-      <button type="button" class="filter-chip" data-tab="mistakes">Ошибки <span id="mistakes-count"></span></button>
-      <button type="button" class="filter-chip" data-tab="phrases">Фразы</button>
-    </div>
-    <div id="duo-tab-lessons">
+    <h1 class="view-title">Ошибки <span id="mistakes-count"></span></h1>
+    <div id="duo-tab-lessons" style="display:none;">
       <p class="view-lead">
         Слова из Duolingo и Puzzle English и конспекты уроков: новые слова (сначала «Изучить», потом «Проверить себя») и правила с объяснением «почему так».
       </p>
@@ -225,7 +217,7 @@
     </div>
     <div id="duo-tab-mistakes" style="display:none;">
       <p class="view-lead">
-        Твои ошибки из Duolingo («Тренировка → Ошибки»). Нажми на ошибку — увидишь, почему так, и правило, которое её объясняет.
+        Твои ошибки с разбором: из «Диалога» в приложении и из уроков. Нажми на ошибку — увидишь, почему так, и правило, которое её объясняет.
       </p>
       <div id="mistakes-list"></div>
     </div>
@@ -321,13 +313,13 @@
 <script src="mistakes.js?v=8"></script>
 <script src="phrasal.js?v=2"></script>
 <script src="keyphrases.js?v=5"></script>
-<script src="import.js?v=8"></script>
+<script src="import.js?v=9"></script>
 <script src="mic.js?v=4"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="dialog.js?v=2"></script>
 <script src="puzzle.js?v=12"></script>
-<script src="review.js?v=9"></script>
-<script src="plan.js?v=2"></script>
+<script src="review.js?v=10"></script>
+<script src="plan.js?v=3"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
