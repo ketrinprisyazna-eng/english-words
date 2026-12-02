@@ -6,10 +6,15 @@
 <meta name="theme-color" content="#F3ECDF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1813" media="(prefers-color-scheme: dark)">
 <title>Мой английский</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..600&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <!-- Иконки: Tabler Icons (MIT, github.com/tabler/tabler-icons) -->
@@ -321,12 +326,16 @@
 <script src="app.js?v=11"></script>
 <script src="dialog.js?v=2"></script>
 <script src="puzzle.js?v=12"></script>
-<script src="review.js?v=8"></script>
-<script src="plan.js?v=1"></script>
+<script src="review.js?v=9"></script>
+<script src="plan.js?v=2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=1"></script>
-<script src="sync.js?v=10"></script>
+<script src="sync.js?v=11"></script>
+<script>
+  // офлайн для метро: приложение открывается и без интернета
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
 </body>
 </html>

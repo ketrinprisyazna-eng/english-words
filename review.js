@@ -22,6 +22,10 @@ const MAX_WORDS_PER_SESSION = 45;
 const MAX_TRAINER_ITEMS = 8;
 const MAX_RULES_PER_SESSION = 3;
 const MAX_NOTE_ITEMS = 10; // шаг «Конспект»: примеры правил и фразы из конспектов этих дней
+// «В дорогу»: повторение, которое влезает в одну поездку (~20 минут); полное — для выходных
+const COMMUTE = { words: 25, groups: 5, notes: 6, trainers: 4, rules: 3 };
+// примерно минут на задания: слово ~20 с, фраза конспекта ~45 с, тренажёр ~30 с, правило ~35 с
+function planMinutes(p) { return Math.max(1, Math.round(p.words.length * 0.35 + p.notes.length * 0.75 + p.trainers.length * 0.5 + p.rules.length * 0.6)); }
 
 const LS_REVIEW = "enapp_review_v1";
 const LS_DIARY = "enapp_diary_v1";
@@ -126,10 +130,12 @@ function ensureTodayBacklog() {
 }
 
 /* ---------- состав повторения ---------- */
-function planForGroups(groups) {
+function planForGroups(groups, lim = {}) {
+  const L = { words: MAX_WORDS_PER_SESSION, notes: MAX_NOTE_ITEMS, trainers: MAX_TRAINER_ITEMS, rules: MAX_RULES_PER_SESSION, ...lim };
   const wordMap = new Map();
   for (const g of groups) for (const w of g.words) wordMap.set(w.en, w);
-  const words = shuffleArray([...wordMap.values()]).slice(0, MAX_WORDS_PER_SESSION);
+  // сначала слова, в которых ошибалась и которые ещё плохо держатся
+  const words = shuffleArray([...wordMap.values()]).sort((a, b) => getProgress(a.en).box - getProgress(b.en).box).slice(0, L.words);
   const wordKeys = new Set([...wordMap.values()].map((w) => normKey(w.en)));
 
   // тренажёры: фразовые глаголы из слов этих дней + ключевые фразы разделов
@@ -144,7 +150,7 @@ function planForGroups(groups) {
     if (!units.has(u.unit)) continue;
     for (const [en, ru] of u.phrases) kps.push({ kp: { en, ru, unit: u } });
   }
-  const trainerItems = shuffleArray([...shuffleArray(trainers).slice(0, 5), ...shuffleArray(kps)]).slice(0, MAX_TRAINER_ITEMS);
+  const trainerItems = shuffleArray([...shuffleArray(trainers).slice(0, 5), ...shuffleArray(kps)]).slice(0, L.trainers);
 
   // правила: из ошибок этих дней и из правил слов; выученные (зачёркнутые) — пропускаем
   const mistakes = groups.flatMap((g) => g.mistakes).filter((m) => m.correct && /[a-z]/i.test(m.correct) && m.type !== "to-ru");
@@ -152,7 +158,7 @@ function planForGroups(groups) {
   for (const m of mistakes) for (const id of m.rules || []) score.set(id, (score.get(id) || 0) + 3);
   for (const w of wordMap.values()) for (const r of rulesForWord(w)) score.set(r.id, (score.get(r.id) || 0) + 1);
   const ruleIds = [...score.entries()].filter(([id]) => RULES.some((r) => r.id === id) && !ruleLearnedInfo(id))
-    .sort((a, b) => b[1] - a[1]).slice(0, MAX_RULES_PER_SESSION).map(([id]) => id);
+    .sort((a, b) => b[1] - a[1]).slice(0, L.rules).map(([id]) => id);
   const ruleItems = [];
   for (const id of ruleIds) {
     const tasks = [];
@@ -181,18 +187,18 @@ function planForGroups(groups) {
   }
   return {
     words: words.map((w) => ({ word: w, dir: pickCardDirection() })),
-    notes: shuffleArray(noteItems).slice(0, MAX_NOTE_ITEMS),
+    notes: shuffleArray(noteItems).slice(0, L.notes),
     trainers: trainerItems,
     rules: ruleItems,
   };
 }
 // в одно повторение — дни подряд (сначала самые давние), пока набирается ~45 слов, но не больше 5 дней
-function sessionSlice(due) {
+function sessionSlice(due, maxWords = MAX_WORDS_PER_SESSION, maxGroups = MAX_GROUPS_PER_SESSION) {
   const out = [];
   let words = 0;
   for (const g of due) {
-    if (out.length >= MAX_GROUPS_PER_SESSION) break;
-    if (out.length && words + g.words.length > MAX_WORDS_PER_SESSION) break;
+    if (out.length >= maxGroups) break;
+    if (out.length && words + g.words.length > maxWords) break;
     out.push(g);
     words += g.words.length;
   }
@@ -204,16 +210,21 @@ function todaysSessionGroups() {
 
 /* ---------- сессия ---------- */
 const REVIEW_STEP_TITLES = { words: "Слова", notes: "Конспект", trainers: "Тренажёры", rules: "Правила" };
-function startReview() {
+// commute = true: «В дорогу» — меньше дней и заданий, ~20 минут; выйти можно на любой карточке:
+// прогресс слов сохраняется сразу, а то, что не успела, вернётся в следующей поездке
+function startReview(commute) {
   ensureTodayBacklog();
   saveReviewData();
-  let groups = todaysSessionGroups();
-  if (!groups.length) { alert("На сегодня всё повторено!"); renderReviewHome(); return; }
-  const plan = planForGroups(groups);
+  let groups = commute ? sessionSlice(dueGroups(), COMMUTE.words + 5, COMMUTE.groups) : todaysSessionGroups();
+  if (!groups.length) {
+    if (commute) { startPractice("words"); return; }
+    alert("На сегодня всё повторено!"); renderReviewHome(); return;
+  }
+  const plan = planForGroups(groups, commute ? COMMUTE : {});
   const steps = ["words", "notes", "trainers", "rules"].filter((k) => plan[k].length).map((k) => ({ key: k, items: plan[k] }));
   if (!steps.length) { alert("В этих днях изучения нечего повторять."); return; }
   SESSION = {
-    mode: "review", groups, steps, stepIdx: 0, queue: steps[0].items, idx: 0, correctCount: 0,
+    mode: "review", commute: !!commute, groups, steps, stepIdx: 0, queue: steps[0].items, idx: 0, correctCount: 0,
     revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
     stats: { words: { c: 0, t: 0 }, notes: { c: 0, t: 0 }, trainers: { c: 0, t: 0 }, rules: { c: 0, t: 0 } }, seen: {},
   };
@@ -554,7 +565,19 @@ function renderReviewHome() {
   const sessionGroups = sessionSlice(due);
   const willAddBacklog = !hasTodayBacklog() && nextBacklogWords().length;
   const doneToday = DIARY.filter((d) => d.date === today);
-  let html = "";
+  let html = typeof planTodayLine === "function" ? planTodayLine() : "";
+  const commuteGroups = sessionSlice(due, COMMUTE.words + 5, COMMUTE.groups);
+  if (commuteGroups.length || willAddBacklog) {
+    const cp = planForGroups(commuteGroups, COMMUTE);
+    const cParts = [
+      cp.words.length ? `${cp.words.length} ${plural(cp.words.length, "слово", "слова", "слов")}` : "",
+      cp.notes.length ? `${cp.notes.length} из конспектов` : "",
+      cp.rules.length ? `${new Set(cp.rules.map((x) => x.ruleTask.rule)).size} ${plural(new Set(cp.rules.map((x) => x.ruleTask.rule)).size, "правило", "правила", "правил")}` : "",
+    ].filter(Boolean).join(" · ");
+    html += `<button class="cta review-cta" onclick="startReview(true)"><span>В дорогу · ≈${Math.max(planMinutes(cp), willAddBacklog && !commuteGroups.length ? 6 : 0)} мин<small>${escapeHtml(cParts || "порция слов из словаря")} · выйти можно на любой карточке</small></span>${ico("arrow-right")}</button>`;
+  } else {
+    html += `<button class="cta review-cta" onclick="startPractice('words')"><span>В дорогу · тренировка ≈10 мин<small>по расписанию всё повторено — слова, в которых ошибалась</small></span>${ico("arrow-right")}</button>`;
+  }
   if (sessionGroups.length || willAddBacklog) {
     const preview = planForGroups(sessionGroups);
     const nWords = preview.words.length + (willAddBacklog && sessionGroups.length < MAX_GROUPS_PER_SESSION ? BACKLOG_PORTION : 0);
@@ -564,7 +587,7 @@ function renderReviewHome() {
       preview.trainers.length ? `${preview.trainers.length} в тренажёрах` : "",
       preview.rules.length ? `${new Set(preview.rules.map((r) => r.ruleTask.rule)).size} ${plural(new Set(preview.rules.map((r) => r.ruleTask.rule)).size, "правило", "правила", "правил")}` : "",
     ].filter(Boolean).join(" · ");
-    html += `<button class="cta review-cta" onclick="startReview()"><span>Начать повторение<small>${escapeHtml(parts)}</small></span>${ico("arrow-right")}</button>`;
+    html += `<div class="cta-alt"><button class="link-btn" onclick="startReview()">${ico("refresh")} Полное повторение · ≈${planMinutes(preview)} мин — для выходного: ${escapeHtml(parts)}</button></div>`;
     html += renderPracticeBlock();
     html += `<h2 class="section-title">Сегодня повторяем</h2><div class="review-list">`;
     for (const g of sessionGroups) {

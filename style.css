@@ -983,8 +983,7 @@ a.cta { text-decoration: none; box-sizing: border-box; }
 .pc-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .pc-legend .grade-chip { width: 18px; height: 18px; font-size: 11px; }
 .pc-rev-sample { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--amber-tint); border: 1px solid var(--rule-2); }
-.pc-setting { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; color: var(--ink-2); }
-.pc-setting select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink); }
+.pc-hint { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
 .plan-day-title { margin-bottom: 2px; }
 .plan-day-title::first-letter { text-transform: uppercase; }
 .plan-kind { margin: 0 0 10px; font-size: 13.5px; color: var(--ink-3); }
@@ -1006,3 +1005,10 @@ a.cta { text-decoration: none; box-sizing: border-box; }
 
 .nb-review { margin: var(--line) 0 0 !important; padding: 8px 12px; border-radius: var(--r-sm); background: var(--blue-tint); color: var(--blue); font-size: 13.5px; line-height: 1.45; }
 .nb-review .ico { width: 14px; height: 14px; vertical-align: -2px; }
+
+.plan-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.plan-today { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); line-height: 1.45; }
+.plan-today .ico { width: 15px; height: 15px; vertical-align: -2px; color: var(--red); }
+.plan-today a { color: var(--blue); }
+.plan-switch .filter-chip { font: inherit; font-size: 13.5px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--sheet); color: var(--ink-2); cursor: pointer; }
+.plan-switch .filter-chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }

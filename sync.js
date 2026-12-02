@@ -82,7 +82,7 @@
         const pz = typeof data.EN_PUZZLE === "string" ? JSON.parse(data.EN_PUZZLE) : data.EN_PUZZLE;
         if (pz && Array.isArray(pz.lessons)) { PUZZLE = pz; saveJSON(LS_PUZZLE, PUZZLE); mergePuzzleNotes(); } // старый формат (курс Тичера) пропускаем
       }
-      if (data.EN_PLAN && typeof PLAN !== "undefined" && data.EN_PLAN.checks) { PLAN = data.EN_PLAN; PLAN.notes = PLAN.notes || {}; saveJSON(LS_PLAN, PLAN); }
+      if (data.EN_PLAN && typeof PLAN !== "undefined" && data.EN_PLAN.checks) { PLAN = data.EN_PLAN; PLAN.notes = PLAN.notes || {}; PLAN.days = PLAN.days || {}; saveJSON(LS_PLAN, PLAN); }
       if (data.EN_DIALOG_MISTAKES && typeof DIALOG_MISTAKES !== "undefined") { DIALOG_MISTAKES = data.EN_DIALOG_MISTAKES; saveJSON(LS_DIALOG_MISTAKES, DIALOG_MISTAKES); }
       // Перерисовываем экран, только если DOM уже готов — иначе app.js сам отрисует
       // актуальные данные через DOMContentLoaded/showView("home").
