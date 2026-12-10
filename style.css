@@ -1014,3 +1014,17 @@ a.cta { text-decoration: none; box-sizing: border-box; }
 .plan-switch .filter-chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
 
 .typed-feedback .why-line { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; opacity: 0.85; }
+
+/* блоки на главной */
+.block-list { display: flex; flex-direction: column; gap: 8px; }
+.block-card-wrap { display: flex; flex-direction: column; align-items: stretch; }
+.practice-card.block-card { flex-direction: row; align-items: center; gap: 12px; width: 100%; padding: 14px; }
+.block-card-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; text-align: left; }
+.block-card-text b { font-family: var(--serif); font-size: 16.5px; font-weight: 600; }
+.block-card-text small { font-size: 12.5px; color: var(--ink-3); line-height: 1.35; }
+.block-count { font-size: 15px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.block-card.paused { border-color: var(--blue); background: var(--blue-tint); }
+.block-card.paused .block-count { color: var(--blue); }
+.block-restart { align-self: flex-end; font-size: 12.5px; padding: 4px 2px 0; }
+.block-card-wrap .review-cta { margin: 0; }
+.block-card .block-card-text small { margin-left: 0; text-align: left; }

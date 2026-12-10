@@ -224,7 +224,7 @@ function startReview(commute) {
   const steps = ["words", "notes", "trainers", "rules"].filter((k) => plan[k].length).map((k) => ({ key: k, items: plan[k] }));
   if (!steps.length) { alert("В этих днях изучения нечего повторять."); return; }
   SESSION = {
-    mode: "review", commute: !!commute, groups, steps, stepIdx: 0, queue: steps[0].items, idx: 0, correctCount: 0,
+    mode: "review", commute: !!commute, resumeKey: commute ? "commute" : "review", groups, steps, stepIdx: 0, queue: steps[0].items, idx: 0, correctCount: 0,
     revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
     stats: { words: { c: 0, t: 0 }, notes: { c: 0, t: 0 }, trainers: { c: 0, t: 0 }, rules: { c: 0, t: 0 } }, seen: {},
   };
@@ -233,10 +233,10 @@ function startReview(commute) {
 }
 // учёт ответа с первой попытки (повтор после ошибки баллов не добавляет)
 function reviewTrack(key, correct) {
-  if (!SESSION || SESSION.mode !== "review") return;
+  if (!SESSION || (SESSION.mode !== "review" && !SESSION.block)) return;
   if (SESSION.seen[key]) return;
   SESSION.seen[key] = true;
-  const st = SESSION.stats[SESSION.steps[SESSION.stepIdx].key];
+  const st = SESSION.mode === "review" ? SESSION.stats[SESSION.steps[SESSION.stepIdx].key] : SESSION.stats.all;
   st.t++;
   if (correct) st.c++;
 }
@@ -384,6 +384,7 @@ function checkRuleTask() {
   else { ok = matchAnswer(value, t.word.en, true); registerReview(t.word.en, ok); }
   SESSION.typedValue = value; SESSION.typedChecked = true; SESSION.typedCorrect = ok; SESSION.revealed = true;
   reviewTrack("r:" + t.rule + ":" + (t.kind === "mistake" ? t.m.id : t.word.en), ok);
+  if (typeof ruleResult === "function") ruleResult(t.rule, ok);
   if (ok) SESSION.correctCount++;
   else if (SESSION.queue.filter((x) => x === item).length < 2) SESSION.queue.splice(Math.min(SESSION.queue.length, SESSION.idx + 3), 0, item);
   renderCard();
@@ -480,7 +481,7 @@ function startPractice(kind) {
   const queue = kind === "words" ? practiceWordItems(groups) : kind === "rules" ? practiceRuleItems(groups) : practiceFillItems(groups);
   if (!queue.length) { alert("Пока нечего тренировать — сначала пройди урок или добавь слова."); return; }
   SESSION = {
-    mode: "quiz", practice: PRACTICE_TITLES[kind], queue, idx: 0, correctCount: 0,
+    mode: "quiz", practice: PRACTICE_TITLES[kind], resumeKey: "practice-" + kind, queue, idx: 0, correctCount: 0,
     revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
   };
   document.getElementById("session-overlay").style.display = "flex";
@@ -561,59 +562,22 @@ function renderReviewHome() {
   const dateEl = document.getElementById("today-date");
   if (dateEl) dateEl.textContent = fmtDay(todayStr(), true);
   const today = todayStr();
-  const due = dueGroups();
-  const sessionGroups = sessionSlice(due);
-  const willAddBacklog = !hasTodayBacklog() && nextBacklogWords().length;
   const doneToday = DIARY.filter((d) => d.date === today);
   let html = typeof planTodayLine === "function" ? planTodayLine() : "";
-  const commuteGroups = sessionSlice(due, COMMUTE.words + 5, COMMUTE.groups);
-  if (commuteGroups.length || willAddBacklog) {
-    const cp = planForGroups(commuteGroups, COMMUTE);
-    const cParts = [
-      cp.words.length ? `${cp.words.length} ${plural(cp.words.length, "слово", "слова", "слов")}` : "",
-      cp.notes.length ? `${cp.notes.length} из конспектов` : "",
-      cp.rules.length ? `${new Set(cp.rules.map((x) => x.ruleTask.rule)).size} ${plural(new Set(cp.rules.map((x) => x.ruleTask.rule)).size, "правило", "правила", "правил")}` : "",
-    ].filter(Boolean).join(" · ");
-    html += `<button class="cta review-cta" onclick="startReview(true)"><span>В дорогу · ≈${Math.max(planMinutes(cp), willAddBacklog && !commuteGroups.length ? 6 : 0)} мин<small>${escapeHtml(cParts || "порция слов из словаря")} · выйти можно на любой карточке</small></span>${ico("arrow-right")}</button>`;
-  } else {
-    html += `<button class="cta review-cta" onclick="startPractice('words')"><span>В дорогу · тренировка ≈10 мин<small>по расписанию всё повторено — слова, в которых ошибалась</small></span>${ico("arrow-right")}</button>`;
-  }
-  if (sessionGroups.length || willAddBacklog) {
-    const preview = planForGroups(sessionGroups);
-    const nWords = preview.words.length + (willAddBacklog && sessionGroups.length < MAX_GROUPS_PER_SESSION ? BACKLOG_PORTION : 0);
-    const parts = [
-      nWords ? `${nWords} ${plural(nWords, "слово", "слова", "слов")}` : "",
-      preview.notes.length ? `${preview.notes.length} из конспектов` : "",
-      preview.trainers.length ? `${preview.trainers.length} в тренажёрах` : "",
-      preview.rules.length ? `${new Set(preview.rules.map((r) => r.ruleTask.rule)).size} ${plural(new Set(preview.rules.map((r) => r.ruleTask.rule)).size, "правило", "правила", "правил")}` : "",
-    ].filter(Boolean).join(" · ");
-    html += `<div class="cta-alt"><button class="link-btn" onclick="startReview()">${ico("refresh")} Полное повторение · ≈${planMinutes(preview)} мин — для выходного: ${escapeHtml(parts)}</button></div>`;
-    html += renderPracticeBlock();
-    html += `<h2 class="section-title">Сегодня повторяем</h2><div class="review-list">`;
-    for (const g of sessionGroups) {
-      const st = groupState(g);
-      html += `<div class="review-item">
-        <div class="review-date">${g.kind === "backlog" ? "Словарь" : fmtDay(g.date)}</div>
-        <div class="review-label">${escapeHtml(g.label)}</div>
-        <div class="review-sub">${g.kind === "backlog" && !REVIEW_STATE[g.id] ? "знакомство" : repLabel(st.step)}${g.words.length ? ` · ${g.words.length} ${plural(g.words.length, "слово", "слова", "слов")}` : ""}${g.mistakes.length ? ` · ${g.mistakes.length} ${plural(g.mistakes.length, "ошибка", "ошибки", "ошибок")}` : ""}</div>
-      </div>`;
-    }
-    if (willAddBacklog && sessionGroups.length < MAX_GROUPS_PER_SESSION) {
-      html += `<div class="review-item"><div class="review-date">Словарь</div><div class="review-label">Порция старых слов</div><div class="review-sub">знакомство · ${BACKLOG_PORTION} слов</div></div>`;
-    }
-    html += `</div>`;
-    if (due.length > sessionGroups.length) html += `<p class="block-note">Ещё ${due.length - sessionGroups.length} ${plural(due.length - sessionGroups.length, "день", "дня", "дней")} изучения ждут — они войдут в следующее повторение.</p>`;
-  } else {
-    const upcoming = studyGroups().map((g) => ({ g, next: groupState(g).next })).filter((x) => x.next > today).sort((a, b) => a.next.localeCompare(b.next));
-    html += `<div class="review-empty">
-      <div class="grade-big g5">${ico("check")}</div>
-      <h2>На сегодня всё повторено</h2>
-      ${upcoming.length ? `<p>Следующее повторение — ${relDay(upcoming[0].next)}: ${escapeHtml(upcoming[0].g.label)}.</p>` : ""}
-    </div>`;
-    html += renderPracticeBlock();
-  }
+  html += typeof renderBlocksHome === "function" ? renderBlocksHome() : "";
+  // ещё: тренировка на фразах, всё вперемешку, полное повторение по дням
+  const due = dueGroups();
+  const nFill = practiceFillItems(practiceGroups()).length;
+  html += `<h2 class="section-title">Ещё</h2>
+    <div class="block-list">
+      <div class="block-card-wrap"><button class="practice-card block-card" onclick="startPractice('fill')"${nFill ? "" : " disabled"}>
+        <span class="practice-ico">${ico("pencil")}</span><span class="block-card-text"><b>Вставь слово</b><small>пропущенное слово во фразе из урока</small></span><span class="block-count">${nFill}</span></button></div>
+      <div class="block-card-wrap"><button class="practice-card block-card" onclick="startReview(true)"${due.length ? "" : " disabled"}>
+        <span class="practice-ico">${ico("arrow-right")}</span><span class="block-card-text"><b>Всё вперемешку · В дорогу</b><small>слова, конспекты и правила дней изучения — ~15 мин</small></span><span class="block-count">${due.length}</span></button></div>
+    </div>
+    ${due.length ? `<div class="cta-alt"><button class="link-btn" onclick="startReview()">${ico("refresh")} Полное повторение по дням изучения · ${due.length} ${plural(due.length, "день", "дня", "дней")} ждут</button></div>` : ""}`;
   if (doneToday.length) {
-    html += `<div class="review-today">${doneToday.map((d) => `<span class="grade-chip g${d.grade}">${d.grade}</span>`).join("")}<span>${plural(doneToday.length, "повторение", "повторения", "повторений")} сегодня · <a href="#" onclick="showView('diary'); return false;">дневник</a></span></div>`;
+    html += `<div class="review-today">${doneToday.map((d) => `<span class="grade-chip g${d.grade}">${d.grade}</span>`).join("")}<span>${plural(doneToday.length, "заход", "захода", "заходов")} сегодня · <a href="#" onclick="showView('diary'); return false;">дневник</a></span></div>`;
   }
   el.innerHTML = html;
 }
@@ -646,7 +610,7 @@ function renderDiary() {
       html += `<div class="diary-entry">
         <div class="grade-chip big g${d.grade}">${d.grade}</div>
         <div class="diary-body">
-          <div class="diary-groups">${(d.groups || []).map((g) => `${escapeHtml(g.label)} <span class="muted">(${g.rep ? g.rep + "-й повтор" : "знакомство"})</span>`).join("<br>")}</div>
+          <div class="diary-groups">${d.title ? escapeHtml(d.title) : ""}${(d.groups || []).map((g) => `${escapeHtml(g.label)} <span class="muted">(${g.rep ? g.rep + "-й повтор" : "знакомство"})</span>`).join("<br>")}</div>
           <div class="diary-steps">${[part("words"), part("notes"), part("trainers"), part("rules")].filter(Boolean).join(" · ")} · ${d.pct}%</div>
         </div>
       </div>`;

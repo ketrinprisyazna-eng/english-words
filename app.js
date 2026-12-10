@@ -415,6 +415,7 @@ function renderCard() {
   document.getElementById("session-progress-bar").style.width = `${(Math.min(idx, total) / total) * 100}%`;
 
   if (idx >= total) {
+    if (SESSION.block && typeof blockSessionEnd === "function" && blockSessionEnd()) return;
     if (SESSION.mode === "review") { renderReviewStepEnd(); return; }
     if (SESSION.mode === "learn") {
       const enListJson = JSON.stringify(SESSION.learnEnList).replace(/'/g, "&#39;");
@@ -595,7 +596,7 @@ function wordOwnOk() {
   Object.assign(getProgress(u.en), u.progress);
   HISTORY[todayStr()] = u.day;
   registerReview(u.en, true);
-  if (SESSION.mode === "review" && u.first && SESSION.stats) SESSION.stats[SESSION.steps[SESSION.stepIdx].key].c++;
+  if (u.first && SESSION.stats) { const st = SESSION.mode === "review" ? SESSION.stats[SESSION.steps[SESSION.stepIdx].key] : SESSION.stats.all; if (st) st.c++; }
   if (u.exam) SESSION.examFirstCorrect = (SESSION.examFirstCorrect || 0) + 1;
   const i = SESSION.queue.lastIndexOf(item);
   if (i > SESSION.idx) SESSION.queue.splice(i, 1);

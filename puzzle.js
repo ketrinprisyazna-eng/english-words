@@ -1380,7 +1380,8 @@ function checkTr() {
   // перевод свободный: сверяем со всеми вариантами, мелкие слова (a, the, so…) не считаем ошибкой
   const ok = !!value && [l.en, ...(l.alt || [])].some((v) => kpCompare(value, v).ok);
   SESSION.typedValue = value; SESSION.typedChecked = true; SESSION.typedCorrect = ok; SESSION.revealed = true;
-  SESSION.trFirst = typeof reviewTrack === "function" && SESSION.mode === "review" && !SESSION.seen["n:" + l.en];
+  SESSION.trFirst = typeof reviewTrack === "function" && (SESSION.mode === "review" || SESSION.block) && !SESSION.seen["n:" + l.en];
+  if (typeof ruleResult === "function") ruleResult("n:" + l.en, ok);
   if (typeof reviewTrack === "function") reviewTrack("n:" + l.en, ok);
   if (ok) SESSION.correctCount++;
   else if (SESSION.queue.filter((x) => x === item).length < 2) SESSION.queue.splice(Math.min(SESSION.queue.length, SESSION.idx + 3), 0, item);
@@ -1393,7 +1394,8 @@ function puzzleTrOwnOk() {
   const i = SESSION.queue.lastIndexOf(item);
   if (i > SESSION.idx) SESSION.queue.splice(i, 1);
   SESSION.typedCorrect = true; SESSION.trOwn = true; SESSION.correctCount++;
-  if (SESSION.trFirst) SESSION.stats[SESSION.steps[SESSION.stepIdx].key].c++;
+  if (SESSION.trFirst) { const st = SESSION.mode === "review" ? SESSION.stats[SESSION.steps[SESSION.stepIdx].key] : SESSION.stats.all; if (st) st.c++; }
+  if (typeof ruleResult === "function") ruleResult("n:" + item.tr.en, true, true);
   renderCard();
 }
 
