@@ -17,9 +17,10 @@ const BLOCK_NOTE_EX = 6; // примеров из конспектов за за
 const BLOCKS = {
   "words-new": { group: "Слова", title: "Новые слова", sub: "из последних уроков — ещё ни разу не повторяла", icon: "sparkles" },
   "words-mistakes": { group: "Слова", title: "Слова с ошибками", sub: "где ошибалась — возвращаются на следующий день, пока не запомнишь", icon: "circle-x" },
-  "words-due": { group: "Слова", title: "Выученные — по расписанию", sub: "только те, которым пора: через 1, 3, 7, 14, 30 дней", icon: "refresh" },
+  "words-due": { group: "Слова", title: "Слова на закрепление", sub: "ответила верно — возвращаются через 1, 3, 7, 14, 30 дней", icon: "refresh" },
   "rules-new": { group: "Правила", title: "Новые правила", sub: "из последних уроков и конспектов", icon: "sparkles" },
   "rules-mistakes": { group: "Правила", title: "Правила с ошибками", sub: "где были ошибки — твои же фразы", icon: "circle-x" },
+  "rules-due": { group: "Правила", title: "Правила на закрепление", sub: "ответила верно — возвращаются через 1, 3, 7, 14, 30, 60 дней", icon: "refresh" },
 };
 
 /* ---------- учёт правил: по каждому правилу и примеру конспекта ---------- */
@@ -108,6 +109,11 @@ function blockRulePool(key) {
   if (key === "rules-new") {
     ids = blockRecentRules().filter((id) => !RULE_P[id] && !mistakeCount[id]);
     notes = blockNoteExamples().filter((x) => !RULE_P["n:" + x.tr.en]);
+  } else if (key === "rules-due") {
+    const isMis = (k) => (mistakeCount[k] || (RULE_P[k] && RULE_P[k].wrong)) && !(RULE_P[k] && RULE_P[k].box >= 3);
+    ids = Object.keys(RULE_P).filter((id) => !id.startsWith("n:") && RULES.some((r) => r.id === id) && !ruleLearnedInfo(id) && RULE_P[id].next <= now && !isMis(id))
+      .sort((a, b) => RULE_P[a].next - RULE_P[b].next);
+    notes = blockNoteExamples().filter((x) => { const p = RULE_P["n:" + x.tr.en]; return p && p.next <= now && !(p.wrong && p.box < 3); });
   } else {
     ids = Object.keys({ ...mistakeCount, ...RULE_P }).filter((id) => !id.startsWith("n:") && RULES.some((r) => r.id === id) && !ruleLearnedInfo(id))
       .filter((id) => (mistakeCount[id] || (RULE_P[id] && RULE_P[id].wrong)) && due(id) && !(RULE_P[id] && RULE_P[id].box >= 3))
@@ -165,7 +171,7 @@ function blockSessionEnd() {
       <div class="grade-big g${f.grade}">${f.grade}</div>
       <h2>${escapeHtml(BLOCKS[key].title)} — готово</h2>
       <p>Верно с первой попытки: <b>${st.c}</b> из <b>${st.t}</b> (${f.pct}%)</p>
-      <p class="next-step">${key.startsWith("words") ? "Верные слова ушли до своего срока, ошибки вернутся завтра в «Слова с ошибками»." : "Верные правила вернутся через несколько дней, ошибки — завтра в «Правила с ошибками»."}</p>
+      <p class="next-step">${key.startsWith("words") ? "Верные слова ушли в «Закрепление» до своего срока, ошибки вернутся завтра в «Слова с ошибками»." : "Верные правила ушли в «Закрепление» до своего срока, ошибки вернутся завтра в «Правила с ошибками»."}</p>
       ${more ? `<button class="reveal-btn" onclick="startBlock('${key}')">Ещё порция · осталось ${more}</button>` : ""}
       <button class="reveal-btn ${more ? "ghost" : ""}" onclick="closeSession()">Готово</button>
     </div>`;
@@ -266,9 +272,11 @@ function renderBlocksHome() {
   // паузы других сессий: «В дорогу», полное повторение, тренировки
   const other = Object.keys(saved).filter((k) => !BLOCKS[k]);
   return `${other.map((k) => { const pr = resumeProgress(saved[k]); return `<div class="block-card-wrap"><button class="cta review-cta" onclick="resumeSession('${k}')"><span>Продолжить: ${escapeHtml(saved[k].title)}<small>на паузе — с ${pr.done + 1} из ${pr.total}</small></span>${ico("arrow-right")}</button><button class="link-btn block-restart" onclick="dropResume('${k}')">убрать</button></div>`; }).join("")}
-    <h2 class="section-title">Слова</h2>
-    <div class="block-list">${card("words-new")}${card("words-mistakes")}${card("words-due")}</div>
-    <h2 class="section-title">Правила</h2>
-    <div class="block-list">${card("rules-new")}${card("rules-mistakes")}</div>
+    <h2 class="section-title">1 · Изучение</h2>
+    <p class="block-note">Новое, что ещё ни разу не повторяла.</p>
+    <div class="block-list">${card("words-new")}${card("rules-new")}</div>
+    <h2 class="section-title">2 · Повторение</h2>
+    <p class="block-note">Ошибки возвращаются на следующий день. Верные ответы уходят на закрепление по расписанию.</p>
+    <div class="block-list">${card("words-mistakes")}${card("words-due")}${card("rules-mistakes")}${card("rules-due")}</div>
     <p class="block-note">Любой блок можно закрыть на любой карточке — в следующий раз он продолжится с того же места.</p>`;
 }
