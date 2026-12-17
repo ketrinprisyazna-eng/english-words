@@ -12,6 +12,7 @@
    renderCard, SESSION, DIARY, saveReviewData, gradeFor, gradeWord (app.js / review.js / puzzle.js). */
 
 const BLOCK_WORDS = 20;  // слов за один заход
+const BLOCK_NEW_WORDS = 15; // новых слов за один заход
 const BLOCK_RULES = 5;   // правил за заход (по 2 задания на правило)
 const BLOCK_NOTE_EX = 6; // примеров из конспектов за заход
 const BLOCKS = {
@@ -129,7 +130,7 @@ function blockCount(key) {
 }
 function blockItems(key) {
   if (key.startsWith("words")) {
-    let words = blockWordPool(key).slice(0, key === "words-due" ? 25 : BLOCK_WORDS);
+    let words = blockWordPool(key).slice(0, key === "words-due" ? 25 : key === "words-new" ? BLOCK_NEW_WORDS : BLOCK_WORDS);
     if (key === "words-new") words = shuffleArray(words);
     return words.map((w) => ({ word: w, dir: pickCardDirection() }));
   }
