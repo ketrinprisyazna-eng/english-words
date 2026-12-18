@@ -48,6 +48,7 @@
       EN_PUZZLE: typeof PUZZLE !== "undefined" ? JSON.stringify(PUZZLE) : null,
       EN_PLAN: typeof PLAN !== "undefined" ? PLAN : null,
       EN_RULEP: typeof RULE_P !== "undefined" ? JSON.stringify(RULE_P) : null,
+      EN_DAYW: typeof DAYW !== "undefined" ? JSON.stringify(DAYW) : null,
       EN_updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     };
   }
@@ -83,6 +84,7 @@
         const pz = typeof data.EN_PUZZLE === "string" ? JSON.parse(data.EN_PUZZLE) : data.EN_PUZZLE;
         if (pz && Array.isArray(pz.lessons)) { PUZZLE = pz; saveJSON(LS_PUZZLE, PUZZLE); mergePuzzleNotes(); } // старый формат (курс Тичера) пропускаем
       }
+      if (typeof data.EN_DAYW === "string" && typeof DAYW !== "undefined") { try { DAYW = JSON.parse(data.EN_DAYW) || {}; saveJSON(LS_DAYW, DAYW); } catch (e) {} }
       if (typeof data.EN_RULEP === "string" && typeof RULE_P !== "undefined") { try { RULE_P = JSON.parse(data.EN_RULEP) || {}; saveJSON(LS_RULEP, RULE_P); } catch (e) {} }
       if (data.EN_PLAN && typeof PLAN !== "undefined" && data.EN_PLAN.checks) { PLAN = data.EN_PLAN; PLAN.notes = PLAN.notes || {}; PLAN.days = PLAN.days || {}; saveJSON(LS_PLAN, PLAN); }
       if (data.EN_DIALOG_MISTAKES && typeof DIALOG_MISTAKES !== "undefined") { DIALOG_MISTAKES = data.EN_DIALOG_MISTAKES; saveJSON(LS_DIALOG_MISTAKES, DIALOG_MISTAKES); }

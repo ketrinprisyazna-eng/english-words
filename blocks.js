@@ -60,9 +60,9 @@ function wordIsMistake(p) { return p.lastWrong || (p.fails > 0 && p.box < 3); }
 function blockWordPool(key) {
   const now = Date.now();
   if (key === "words-new") return blockRecentWords().filter((w) => getProgress(w.en).total === 0);
-  if (key === "words-mistakes") return WORDS_DATA.filter((w) => { const p = getProgress(w.en); return p.total > 0 && wordIsMistake(p) && p.next <= now; })
+  if (key === "words-mistakes") return WORDS_DATA.filter((w) => { const p = getProgress(w.en); return !DAYW[w.en] && p.total > 0 && wordIsMistake(p) && p.next <= now; })
     .sort((a, b) => (getProgress(b.en).lastWrong - getProgress(a.en).lastWrong) || (getProgress(b.en).fails - getProgress(a.en).fails));
-  if (key === "words-due") return WORDS_DATA.filter((w) => { const p = getProgress(w.en); return p.total > 0 && !wordIsMistake(p) && p.next <= now; })
+  if (key === "words-due") return WORDS_DATA.filter((w) => { const p = getProgress(w.en); return !DAYW[w.en] && p.total > 0 && !wordIsMistake(p) && p.next <= now; })
     .sort((a, b) => getProgress(a.en).next - getProgress(b.en).next);
   return [];
 }
@@ -157,20 +157,22 @@ function startBlock(key) {
 function blockSessionEnd() {
   if (!SESSION || !SESSION.block) return false;
   const key = SESSION.block, st = SESSION.stats.all;
+  const title = BLOCKS[key] ? BLOCKS[key].title : SESSION.practice;
   if (!SESSION.finishedBlock) {
     const pct = st.t ? Math.round((st.c / st.t) * 100) : 0;
     const grade = gradeFor(pct);
-    DIARY.unshift({ date: todayStr(), at: Date.now(), grade, pct, title: BLOCKS[key].title, steps: {}, groups: [] });
+    DIARY.unshift({ date: todayStr(), at: Date.now(), grade, pct, title, steps: {}, groups: [] });
     DIARY = DIARY.slice(0, 400);
     saveReviewData();
     SESSION.finishedBlock = { grade, pct };
   }
   const f = SESSION.finishedBlock;
+  if (key.startsWith("dw-")) { document.getElementById("flash-area").innerHTML = dwEndHtml(key, st, f, title); return true; }
   const more = blockCount(key);
   document.getElementById("flash-area").innerHTML = `
     <div class="session-done review-done">
       <div class="grade-big g${f.grade}">${f.grade}</div>
-      <h2>${escapeHtml(BLOCKS[key].title)} — готово</h2>
+      <h2>${escapeHtml(title)} — готово</h2>
       <p>Верно с первой попытки: <b>${st.c}</b> из <b>${st.t}</b> (${f.pct}%)</p>
       <p class="next-step">${key.startsWith("words") ? "Верные слова ушли в «Закрепление» до своего срока, ошибки вернутся завтра в «Слова с ошибками»." : "Верные правила ушли в «Закрепление» до своего срока, ошибки вернутся завтра в «Правила с ошибками»."}</p>
       ${more ? `<button class="reveal-btn" onclick="startBlock('${key}')">Ещё порция · осталось ${more}</button>` : ""}
@@ -183,7 +185,7 @@ function blockSessionEnd() {
 const LS_RESUME = "enapp_resume_v1";
 function loadResume() { return loadJSON(LS_RESUME, {}); }
 function serItem(it) {
-  if (it.word) return { t: "w", en: it.word.en, dir: it.dir };
+  if (it.word) return { t: "w", en: it.word.en, dir: it.dir, l: it.learn ? 1 : 0 };
   if (it.ph) return { t: "ph", en: it.ph.en, kind: it.kind, ex: it.ex };
   if (it.kp) return { t: "kp", en: it.kp.en, ru: it.kp.ru, unit: it.kp.unit && it.kp.unit.unit };
   if (it.ruleTask) { const t = it.ruleTask; return { t: "r", rule: t.rule, kind: t.kind, mid: t.m && t.m.id, wen: t.word && t.word.en }; }
@@ -193,7 +195,7 @@ function serItem(it) {
 }
 function hydItem(s) {
   if (!s) return null;
-  if (s.t === "w") { const w = findWordAny(s.en); return w && { word: w, dir: s.dir }; }
+  if (s.t === "w") { const w = findWordAny(s.en); return w && (s.l ? { word: w, learn: true } : { word: w, dir: s.dir }); }
   if (s.t === "ph") { const ph = (typeof PHRASALS !== "undefined" ? PHRASALS : []).find((p) => p.en === s.en); return ph && { ph, kind: s.kind, ex: s.ex }; }
   if (s.t === "kp") return { kp: { en: s.en, ru: s.ru, unit: (typeof KEY_PHRASES !== "undefined" ? KEY_PHRASES : []).find((k) => k.unit === s.unit) } };
   if (s.t === "r") {
@@ -222,6 +224,7 @@ function saveResume() {
     stepIdx: SESSION.stepIdx || 0,
     queue: review ? null : SESSION.queue.map(serItem),
     idx, correctCount: SESSION.correctCount, stats: SESSION.stats || null, seen: SESSION.seen || {}, ruleSeen: SESSION.ruleSeen || {},
+    dwSeen: SESSION.dwSeen || {}, dwPrev: SESSION.dwPrev || {},
   };
   saveJSON(LS_RESUME, all);
 }
@@ -236,7 +239,7 @@ function resumeSession(key) {
   const hyd = (arr) => arr.map(hydItem).filter(Boolean);
   let s = {
     mode: r.mode, practice: r.practice || undefined, commute: r.commute, block: r.block || undefined, resumeKey: key,
-    idx: r.idx, correctCount: r.correctCount, stats: r.stats, seen: r.seen || {}, ruleSeen: r.ruleSeen || {},
+    idx: r.idx, correctCount: r.correctCount, stats: r.stats, seen: r.seen || {}, ruleSeen: r.ruleSeen || {}, dwSeen: r.dwSeen || {}, dwPrev: r.dwPrev || {},
     revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
   };
   if (r.mode === "review") {
@@ -254,30 +257,153 @@ function resumeSession(key) {
 function dropResume(key) { const all = loadResume(); delete all[key]; saveJSON(LS_RESUME, all); if (typeof renderReviewHome === "function") renderReviewHome(); }
 // каждое изменение карточки сохраняется — закрыть можно в любой момент
 const renderCardNoResume = renderCard;
-renderCard = function () { renderCardNoResume(); saveResume(); };
+renderCard = function () { renderCardNoResume(); dwOnRender(); saveResume(); };
+
+/* ---------- слова по дням: изучила → повторение дня → тест → выученные ----------
+   «Изучить новые» — 15 слов: знакомство (слово + перевод), потом проверка. Каждое показанное слово
+   сразу попадает в повторение этого дня. Повторять день можно сколько угодно — статус не меняется.
+   «Тест за день»: верно с первой попытки — слово выучено, ошибка — остаётся в повторении дня.
+   «Выученные»: смешанный тест по всем дням или по одному дню. Ошибка — слово возвращается
+   в повторение сегодняшнего дня. */
+const DAY_NEW = 15;
+const DAY_LEARNED_MIX = 20;
+const LS_DAYW = "enapp_dayw_v1";
+let DAYW = loadJSON(LS_DAYW, {}); // { en: { day: "YYYY-MM-DD", st: "buf" | "ok", at, okAt, back } }
+function saveDayW() { saveJSON(LS_DAYW, DAYW); if (window.CloudSync) window.CloudSync.schedulePush(); }
+function dayLabel(d) { const p = d.split("-"); return `${p[2]}.${p[1]}`; }
+function dayNewPool() { return blockRecentWords().filter((w) => getProgress(w.en).total === 0 && !DAYW[w.en]); }
+function dayWordsBy(st, day) { return Object.keys(DAYW).filter((en) => DAYW[en].st === st && (!day || DAYW[en].day === day)).map(findWordAny).filter(Boolean); }
+function dayDays(st) { return [...new Set(Object.values(DAYW).filter((x) => x.st === st).map((x) => x.day))].sort().reverse(); }
+
+function dwStart(key, queue, title) {
+  if (!queue.length) { alert("Здесь пока пусто."); return; }
+  SESSION = {
+    mode: "quiz", block: key, resumeKey: key, practice: title, queue, idx: 0, correctCount: 0,
+    revealed: false, showAssoc: false, typedChecked: false, typedValue: "", typedCorrect: null,
+    stats: { all: { c: 0, t: 0 } }, seen: {}, dwSeen: {}, dwPrev: {},
+  };
+  document.getElementById("session-overlay").style.display = "flex";
+  renderCard();
+}
+const dwQuiz = (words) => shuffleArray(words).map((w) => ({ word: w, dir: pickCardDirection() }));
+function startDayNew() {
+  const words = shuffleArray(dayNewPool().slice(0, DAY_NEW));
+  dwStart("dw-new", words.map((w) => ({ word: w, learn: true })).concat(dwQuiz(words)), "Новые слова");
+}
+function startDayRep(day) { dwStart("dw-rep:" + day, dwQuiz(dayWordsBy("buf", day)), `Повторение за ${dayLabel(day)}`); }
+function startDayTest(day) { dwStart("dw-test:" + day, dwQuiz(dayWordsBy("buf", day)), `Тест за ${dayLabel(day)}`); }
+function startLearned(day) {
+  const pool = shuffleArray(dayWordsBy("ok", day || ""));
+  dwStart("dw-ok:" + (day || "all"), dwQuiz(day ? pool : pool.slice(0, DAY_LEARNED_MIX)), day ? `Выученные за ${dayLabel(day)}` : "Выученные вперемешку");
+}
+// показала карточку знакомства — слово уже в повторении сегодняшнего дня
+function dwOnRender() {
+  if (!SESSION || !SESSION.queue) return;
+  const it = SESSION.queue[SESSION.idx];
+  if (it && it.learn && !DAYW[it.word.en]) { DAYW[it.word.en] = { day: todayStr(), st: "buf", at: Date.now() }; saveDayW(); }
+}
+// только первый ответ на слово в заходе решает: выучено / обратно в повторение
+function dayWordResult(en, ok, override) {
+  if (!SESSION || !SESSION.block) return;
+  const k = SESSION.block;
+  const test = k.startsWith("dw-test:"), learned = k.startsWith("dw-ok:");
+  if (!test && !learned) return;
+  SESSION.dwSeen = SESSION.dwSeen || {}; SESSION.dwPrev = SESSION.dwPrev || {};
+  const x = DAYW[en];
+  if (!x) return;
+  if (override) {
+    if (SESSION.dwSeen[en] !== false) return;
+    if (test) { x.st = "ok"; x.okAt = Date.now(); }
+    else if (SESSION.dwPrev[en]) DAYW[en] = SESSION.dwPrev[en];
+  } else {
+    if (en in SESSION.dwSeen) return;
+    if (test && ok) { x.st = "ok"; x.okAt = Date.now(); }
+    if (learned && !ok) { SESSION.dwPrev[en] = { ...x }; x.st = "buf"; x.day = todayStr(); x.at = Date.now(); x.back = (x.back || 0) + 1; }
+  }
+  SESSION.dwSeen[en] = ok;
+  saveDayW();
+}
+function dwEndHtml(key, st, f, title) {
+  const day = key.split(":")[1];
+  const seen = Object.values(SESSION.dwSeen || {});
+  const passed = seen.filter(Boolean).length, failed = seen.length - passed;
+  const today = todayStr();
+  let msg = "", btns = "";
+  if (key === "dw-new") {
+    const left = dayNewPool().length;
+    msg = `Все слова — в «Повторении за ${dayLabel(today)}». Повторяй сколько хочешь, потом пройди тест.`;
+    btns = `<button class="reveal-btn" onclick="startDayRep('${today}')">Повторить за ${dayLabel(today)}</button>
+      <button class="reveal-btn ghost" onclick="startDayTest('${today}')">Тест за ${dayLabel(today)}</button>
+      ${left ? `<button class="reveal-btn ghost" onclick="startDayNew()">Ещё ${Math.min(DAY_NEW, left)} новых · осталось ${left}</button>` : ""}`;
+  } else if (key.startsWith("dw-rep:")) {
+    msg = "Повторение ничего не вычёркивает. Почувствовала, что помнишь, — пройди тест.";
+    btns = `<button class="reveal-btn" onclick="startDayTest('${day}')">Тест за ${dayLabel(day)}</button>
+      <button class="reveal-btn ghost" onclick="startDayRep('${day}')">Повторить ещё раз</button>`;
+  } else if (key.startsWith("dw-test:")) {
+    const left = dayWordsBy("buf", day).length;
+    msg = `Выучено: <b>${passed}</b> — они в «Выученных». ${left ? `Осталось в повторении: <b>${left}</b>.` : "Повторение за этот день пустое — всё выучено."}`;
+    btns = left ? `<button class="reveal-btn" onclick="startDayRep('${day}')">Повторить оставшиеся ${left}</button>` : "";
+  } else {
+    msg = failed ? `Ошибки (${failed}) вернулись в «Повторение за ${dayLabel(today)}».` : "Всё помнишь — ни одно слово не вернулось в повторение.";
+    btns = `<button class="reveal-btn" onclick="startLearned(${day === "all" ? "" : `'${day}'`})">Ещё раз</button>`;
+  }
+  return `<div class="session-done review-done">
+      <div class="grade-big g${f.grade}">${f.grade}</div>
+      <h2>${escapeHtml(title)} — готово</h2>
+      ${st.t ? `<p>Верно с первой попытки: <b>${st.c}</b> из <b>${st.t}</b> (${f.pct}%)</p>` : ""}
+      <p class="next-step">${msg}</p>
+      ${btns}
+      <button class="reveal-btn ghost" onclick="closeSession()">Готово</button>
+    </div>`;
+}
 
 /* ---------- главная: блоки ---------- */
+function blockCardHtml(key, title, sub, n, start, saved) {
+  const r = saved[key];
+  const pr = r ? resumeProgress(r) : null;
+  return `<div class="block-card-wrap"><button class="practice-card block-card${r ? " paused" : ""}" onclick="${r ? `resumeSession('${key}')` : start}"${n || r ? "" : " disabled"}>
+      <span class="practice-ico">${ico(r ? "arrow-right" : "sparkles")}</span>
+      <span class="block-card-text"><b>${title}</b><small>${r ? `на паузе — продолжить с ${pr.done + 1} из ${pr.total}` : sub}</small></span>
+      <span class="block-count">${r ? `${pr.done}/${pr.total}` : n}</span>
+    </button>${r ? `<button class="link-btn block-restart" onclick="dropResume('${key}')">начать заново</button>` : ""}</div>`;
+}
 function renderBlocksHome() {
   const saved = loadResume();
   const card = (key) => {
-    const b = BLOCKS[key];
-    const n = blockCount(key);
-    const r = saved[key];
-    const pr = r ? resumeProgress(r) : null;
-    return `<div class="block-card-wrap"><button class="practice-card block-card${r ? " paused" : ""}" onclick="${r ? `resumeSession('${key}')` : `startBlock('${key}')`}"${n || r ? "" : " disabled"}>
-        <span class="practice-ico">${ico(r ? "arrow-right" : b.icon)}</span>
-        <span class="block-card-text"><b>${b.title}</b><small>${r ? `на паузе — продолжить с ${pr.done + 1} из ${pr.total}` : n ? b.sub : "сейчас пусто"}</small></span>
-        <span class="block-count">${r ? `${pr.done}/${pr.total}` : n}</span>
-      </button>${r ? `<button class="link-btn block-restart" onclick="dropResume('${key}')">начать заново</button>` : ""}</div>`;
+    const b = BLOCKS[key], n = blockCount(key);
+    return blockCardHtml(key, b.title, n ? b.sub : "сейчас пусто", n, `startBlock('${key}')`, saved).replace(ico("sparkles"), ico(saved[key] ? "arrow-right" : b.icon));
   };
-  // паузы других сессий: «В дорогу», полное повторение, тренировки
-  const other = Object.keys(saved).filter((k) => !BLOCKS[k]);
+  const other = Object.keys(saved).filter((k) => !BLOCKS[k] && !k.startsWith("dw-"));
+  const today = todayStr();
+  // 1. изучение
+  const nNew = dayNewPool().length;
+  let words = `<div class="dw-step"><span class="dw-num">1</span>Изучение</div>
+    ${blockCardHtml("dw-new", `Изучить ${DAY_NEW} новых слов`, nNew ? "знакомство, потом проверка — слова сразу идут в повторение дня" : "новых слов из уроков пока нет", nNew, "startDayNew()", saved)}`;
+  // 2–3. повторение и тест по дням (сегодня всегда первым)
+  const days = dayDays("buf");
+  if (!days.includes(today)) days.unshift(today);
+  else days.sort((a, b) => (a === today ? -1 : b === today ? 1 : b.localeCompare(a)));
+  words += `<div class="dw-step"><span class="dw-num">2</span>Повторение и тест</div>`;
+  for (const d of days) {
+    const n = dayWordsBy("buf", d).length;
+    if (!n && d !== today && !saved["dw-rep:" + d] && !saved["dw-test:" + d]) continue;
+    words += `<div class="dw-day">${d === today ? "Сегодня" : "Не сданы"} · ${dayLabel(d)}</div>
+      ${blockCardHtml("dw-rep:" + d, `Повторение слов за ${dayLabel(d)}`, n ? "сколько угодно раз — ничего не вычёркивает" : "сначала изучи новые слова", n, `startDayRep('${d}')`, saved)}
+      ${blockCardHtml("dw-test:" + d, `Тест слов за ${dayLabel(d)}`, n ? "верно — слово выучено, ошибка — остаётся в повторении" : "пусто", n, `startDayTest('${d}')`, saved)}`;
+  }
+  // 4. выученные
+  const nOk = dayWordsBy("ok").length;
+  const okDays = dayDays("ok");
+  words += `<div class="dw-step"><span class="dw-num">3</span>Выученные слова</div>
+    ${blockCardHtml("dw-ok:all", "Выученные — вперемешку", nOk ? `${Math.min(DAY_LEARNED_MIX, nOk)} слов из всех дней. Ошибка — вернётся в повторение` : "пока пусто — сдай тест за день", nOk, "startLearned()", saved)}
+    ${okDays.length ? `<div class="dw-chips">${okDays.map((d) => `<button class="dw-chip${saved["dw-ok:" + d] ? " paused" : ""}" onclick="${saved["dw-ok:" + d] ? `resumeSession('dw-ok:${d}')` : `startLearned('${d}')`}">${dayLabel(d)} · ${dayWordsBy("ok", d).length}</button>`).join("")}</div>` : ""}`;
+  const nOld = blockCount("words-mistakes") + blockCount("words-due");
   return `${other.map((k) => { const pr = resumeProgress(saved[k]); return `<div class="block-card-wrap"><button class="cta review-cta" onclick="resumeSession('${k}')"><span>Продолжить: ${escapeHtml(saved[k].title)}<small>на паузе — с ${pr.done + 1} из ${pr.total}</small></span>${ico("arrow-right")}</button><button class="link-btn block-restart" onclick="dropResume('${k}')">убрать</button></div>`; }).join("")}
-    <h2 class="section-title">1 · Изучение</h2>
-    <p class="block-note">Новое, что ещё ни разу не повторяла.</p>
-    <div class="block-list">${card("words-new")}${card("rules-new")}</div>
-    <h2 class="section-title">2 · Повторение</h2>
-    <p class="block-note">Ошибки возвращаются на следующий день. Верные ответы уходят на закрепление по расписанию.</p>
-    <div class="block-list">${card("words-mistakes")}${card("words-due")}${card("rules-mistakes")}${card("rules-due")}</div>
+    <h2 class="section-title">Слова</h2>
+    <div class="block-list">${words}</div>
+    <h2 class="section-title">Правила</h2>
+    <div class="block-list">${card("rules-new")}${card("rules-mistakes")}${card("rules-due")}</div>
+    ${nOld || saved["words-mistakes"] || saved["words-due"] ? `<details class="dw-old"><summary>Слова из старых повторений · ${nOld}</summary>
+      <div class="block-list">${card("words-mistakes")}${card("words-due")}</div></details>` : ""}
     <p class="block-note">Любой блок можно закрыть на любой карточке — в следующий раз он продолжится с того же места.</p>`;
 }

@@ -460,6 +460,7 @@ function renderCard() {
   }
   // тип карточки определяется самим заданием — так в одном повторении идут слова, тренажёры и правила
   const curItem = SESSION.queue[SESSION.idx];
+  if (curItem.learn) { renderLearnCard(); return; }
   if (curItem.ph) { renderPhrasalCard(); return; }
   if (curItem.kp) { renderKeyPhraseCard(); return; }
   if (curItem.ruleTask) { renderRuleTaskCard(); return; }
@@ -572,6 +573,7 @@ function finishWordCheck(item, value, correct, how, why) {
 
   registerReview(w.en, correct);
   if (typeof reviewTrack === "function") reviewTrack("w:" + w.en, correct);
+  if (typeof dayWordResult === "function") dayWordResult(w.en, correct);
   if (SESSION.ruleExam) {
     if (!SESSION.examSeen) { SESSION.examSeen = {}; SESSION.examFirstCorrect = 0; }
     if (!SESSION.examSeen[w.en]) { SESSION.examSeen[w.en] = true; if (correct) SESSION.examFirstCorrect++; }
@@ -596,6 +598,7 @@ function wordOwnOk() {
   Object.assign(getProgress(u.en), u.progress);
   HISTORY[todayStr()] = u.day;
   registerReview(u.en, true);
+  if (typeof dayWordResult === "function") dayWordResult(u.en, true, true);
   if (u.first && SESSION.stats) { const st = SESSION.mode === "review" ? SESSION.stats[SESSION.steps[SESSION.stepIdx].key] : SESSION.stats.all; if (st) st.c++; }
   if (u.exam) SESSION.examFirstCorrect = (SESSION.examFirstCorrect || 0) + 1;
   const i = SESSION.queue.lastIndexOf(item);
